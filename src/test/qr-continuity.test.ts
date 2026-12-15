@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { inflateSync } from "node:zlib";
 import { it, expect, describe } from "vitest";
 import { extractQrToken, parseScannedTicketId } from "@/lib/qr-crypto";
 import { Route } from "@/routes/api/qr";
@@ -40,12 +41,24 @@ describe("Continuité des billets", () => {
       expect(response.headers.get("content-type")).toBe("image/png");
       expect(response.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
       if (method === "HEAD") expect(response.body).toBeNull();
-      else
-        expect(
-          createHash("sha256")
-            .update(new Uint8Array(await response.arrayBuffer()))
-            .digest("hex"),
-        ).toBe("59f5409668d4d3ddd8288ff79a1188b95b661d4984018213bef27ebd68a6c534");
+      else {
+        const png = new Uint8Array(await response.arrayBuffer());
+        expect(Array.from(png.slice(0, 8))).toEqual([
+          0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+        ]);
+        const dv = new DataView(png.buffer, png.byteOffset, png.byteLength);
+        const ihdrLen = dv.getUint32(8, false);
+        expect(ihdrLen).toBe(13);
+        expect(dv.getUint32(16, false)).toBe(495);
+        expect(dv.getUint32(20, false)).toBe(495);
+        expect([png[24], png[25]]).toEqual([8, 2]);
+        const idatOffset = 8 + 12 + ihdrLen;
+        const idatLen = dv.getUint32(idatOffset, false);
+        const rawPixels = inflateSync(png.subarray(idatOffset + 8, idatOffset + 8 + idatLen));
+        expect(createHash("sha256").update(rawPixels).digest("hex")).toBe(
+          "2df187b50d3dd45d93dd7d113f03c87f00c7d3f61e7d044a0a85606eb6ba429c",
+        );
+      }
       expect(
         (await handlers[method]({ request: new Request(origin + "/api/qr?t=invalid", { method }) }))
           .status,
