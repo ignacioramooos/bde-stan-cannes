@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { AuthContext, loadAccount, voteAccess, type AuthState, type Profile } from "@/lib/auth";
 import { isBdeAdminMember } from "@/lib/bde-team";
+import { refreshRosterIfStale } from "@/lib/roster-sheet.functions";
 import { supabase } from "@/lib/supabase";
 import { toClassOption } from "@/lib/afterclass-flow";
 
@@ -13,6 +14,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const revision = useRef(0);
   const currentUser = useRef<string | undefined>(undefined);
+  const sheetRefreshedFor = useRef<string | undefined>(undefined);
   async function sync(s: Session | null) {
     const request = ++revision.current;
     if (s?.user.id !== currentUser.current) {
@@ -50,13 +52,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    if (!session || profile?.status !== "approved") return;
+    if (sheetRefreshedFor.current === session.user.id) return;
+    sheetRefreshedFor.current = session.user.id;
+    void refreshRosterIfStale({ data: { accessToken: session.access_token } })
+      .then((r) => {
+        if (r.ok && r.updated) void sync(session);
+      })
+      .catch(() => {});
+  }, [session, profile?.status]);
+
+  const notExternal = toClassOption(profile?.class_track) !== "EXT";
+  const isBureau = notExternal && isBdeAdminMember(profile?.first_name, profile?.last_name);
+
   const value: AuthState = {
     loading,
     session,
     profile,
     isAdmin,
-    isAdherent: toClassOption(profile?.class_track) !== "EXT" && Boolean(profile?.adhesion_status),
-    isBdeMember: isAdmin && isBdeAdminMember(profile?.first_name, profile?.last_name),
+    isAdherent: notExternal && (Boolean(profile?.adhesion_status) || isBureau),
+    isBdeMember: isBureau,
     access: voteAccess(!!session, profile?.status),
     refresh: () => sync(session),
   };

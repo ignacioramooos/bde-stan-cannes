@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { classLabel } from "@/lib/afterclass-flow";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, UserPlus } from "lucide-react";
+import { Link2, Link2Off, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -17,7 +17,8 @@ import { supabase } from "@/lib/supabase";
 import type { AccountStatus, Profile } from "@/lib/auth";
 import { isBdeAdminMember } from "@/lib/bde-team";
 import { useServerFn } from "@tanstack/react-start";
-import { addExterneToRoster, syncRosterFromSheet } from "@/lib/roster-sheet.functions";
+import { syncRosterFromSheet } from "@/lib/roster-sheet.functions";
+import { QuickRosterBar } from "./QuickRosterBar";
 
 const labels: Record<AccountStatus, string> = {
   pending: "En attente",
@@ -25,17 +26,21 @@ const labels: Record<AccountStatus, string> = {
   rejected: "Refusé",
 };
 
+type RosterLinkRow = {
+  roster_id: number;
+  profile_id: string;
+  first_name: string;
+  last_name: string;
+  class_track: string;
+};
+
 export function AccountsManager() {
   const qc = useQueryClient();
   const [syncing, setSyncing] = useState(false);
   const autoSyncedRef = useRef(false);
   const syncSheet = useServerFn(syncRosterFromSheet);
-  const addExterneFn = useServerFn(addExterneToRoster);
-  const [extFirst, setExtFirst] = useState("");
-  const [extLast, setExtLast] = useState("");
-  const [addingExt, setAddingExt] = useState(false);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | AccountStatus>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "unlinked" | AccountStatus>("all");
 
   // Silently refresh from Google Sheet in the background if stale so admins never have to click manually.
   useEffect(() => {
@@ -48,9 +53,10 @@ export function AccountsManager() {
       try {
         const r = await syncSheet({ data: { accessToken: token, onlyIfStale: true } });
         if (r.ok && !r.skipped) {
-          qc.invalidateQueries({ queryKey: ["accounts"] });
-          qc.invalidateQueries({ queryKey: ["admin_roster_list"] });
-          qc.invalidateQueries({ queryKey: ["admin_profiles_map"] });
+          void qc.invalidateQueries({ queryKey: ["accounts"] });
+          void qc.invalidateQueries({ queryKey: ["admin_roster_links"] });
+          void qc.invalidateQueries({ queryKey: ["admin_roster_list"] });
+          void qc.invalidateQueries({ queryKey: ["admin_profiles_map"] });
         }
       } catch {
         /* ignore background sync errors */
@@ -73,11 +79,20 @@ export function AccountsManager() {
     },
   });
 
+  const { data: rosterLinks } = useQuery<Map<string, RosterLinkRow>>({
+    queryKey: ["admin_roster_links"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_roster_links");
+      if (error) throw error;
+      return new Map((data ?? []).map((row) => [row.profile_id, row]));
+    },
+  });
+
   async function setStatus(id: string, status: AccountStatus) {
     const { error } = await supabase.from("profiles").update({ status }).eq("id", id);
     if (error) return void toast.error(error.message);
     toast.success(`Compte ${labels[status].toLowerCase()}.`);
-    qc.invalidateQueries({ queryKey: ["accounts"] });
+    void qc.invalidateQueries({ queryKey: ["accounts"] });
   }
 
   async function toggleAdhesion(id: string, nextAdhesion: boolean) {
@@ -87,7 +102,7 @@ export function AccountsManager() {
       .eq("id", id);
     if (error) return void toast.error(error.message);
     toast.success(nextAdhesion ? "Statut Adhérent activé." : "Statut Adhérent retiré.");
-    qc.invalidateQueries({ queryKey: ["accounts"] });
+    void qc.invalidateQueries({ queryKey: ["accounts"] });
   }
 
   async function syncWithOfficialRoster() {
@@ -100,52 +115,21 @@ export function AccountsManager() {
       const r = await syncSheet({ data: { accessToken: token } });
       if (!r.ok) return void toast.error(r.error);
       toast.success(
-        `Google Sheet synchronisé : ${r.total} élèves, ${r.adherents} adhérents, ${r.profilesMatched} compte(s) mis à jour.`,
+        `Google Sheet synchronisé : ${r.total} élèves, ${r.adherents} adhérents, ${r.profilesMatched} compte(s) mis à jour${r.relinked ? `, ${r.relinked} relié(s)` : ""}.`,
       );
-      qc.invalidateQueries({ queryKey: ["accounts"] });
-      qc.invalidateQueries({ queryKey: ["admin_roster_list"] });
-      qc.invalidateQueries({ queryKey: ["admin_profiles_map"] });
+      void qc.invalidateQueries({ queryKey: ["accounts"] });
+      void qc.invalidateQueries({ queryKey: ["admin_roster_links"] });
+      void qc.invalidateQueries({ queryKey: ["admin_roster_list"] });
+      void qc.invalidateQueries({ queryKey: ["admin_profiles_map"] });
     } finally {
       setSyncing(false);
     }
   }
 
-  async function handleAddExterne(e: FormEvent) {
-    e.preventDefault();
-    if (!supabase || addingExt) return;
-    const first = extFirst.trim();
-    const last = extLast.trim();
-    if (!first) return void toast.error("Entre au moins un prénom.");
-    setAddingExt(true);
-    try {
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
-      if (!token) return void toast.error("Reconnecte-toi pour ajouter un externe.");
-      const res = await addExterneFn({
-        data: { accessToken: token, firstName: first, lastName: last },
-      });
-      if (!res.ok) return void toast.error(res.error);
-      const fullName = [res.firstName, res.lastName].filter(Boolean).join(" ");
-      if (res.sheetSynced) {
-        toast.success(
-          `${fullName} ajouté(e) en Non-Stan et synchronisé(e) sur le Sheet${res.relinked > 0 ? ` (${res.relinked} compte validé)` : ""}.`,
-        );
-      } else {
-        toast.warning(
-          `${fullName} ajouté(e) en base (peut acheter tout de suite), mais miroir Sheet impossible : ${res.sheetError ?? "erreur"}.`,
-        );
-      }
-      setExtFirst("");
-      setExtLast("");
-      qc.invalidateQueries({ queryKey: ["accounts"] });
-      qc.invalidateQueries({ queryKey: ["admin_roster_list"] });
-      qc.invalidateQueries({ queryKey: ["admin_profiles_map"] });
-    } finally {
-      setAddingExt(false);
-    }
-  }
-
   const pending = data.filter((p) => p.status === "pending").length;
+  const unlinkedCount = rosterLinks
+    ? data.filter((p) => p.status !== "rejected" && !rosterLinks.has(p.id)).length
+    : 0;
   const adherentsCount = data.filter(
     (p) =>
       p.class_track !== "EXT" &&
@@ -155,15 +139,28 @@ export function AccountsManager() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return data.filter((p) => {
-      if (statusFilter !== "all" && p.status !== statusFilter) return false;
+      if (statusFilter === "unlinked") {
+        if (p.status === "rejected" || rosterLinks?.has(p.id)) return false;
+      } else if (statusFilter !== "all" && p.status !== statusFilter) {
+        return false;
+      }
       if (!q) return true;
-      const hay = [p.first_name, p.last_name, p.email, p.class_track, classLabel(p.class_track)]
+      const link = rosterLinks?.get(p.id);
+      const hay = [
+        p.first_name,
+        p.last_name,
+        p.email,
+        p.class_track,
+        classLabel(p.class_track),
+        link?.first_name,
+        link?.last_name,
+      ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [data, search, statusFilter]);
+  }, [data, search, statusFilter, rosterLinks]);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs">
@@ -172,6 +169,8 @@ export function AccountsManager() {
           <p className="text-sm text-muted-foreground">
             <span className="font-mono-meta font-semibold text-foreground">{pending}</span> en
             attente ·{" "}
+            <span className="font-mono-meta font-semibold text-foreground">{unlinkedCount}</span>{" "}
+            non lié(s) au Sheet ·{" "}
             <span className="font-mono-meta font-semibold text-foreground">{adherentsCount}</span>{" "}
             adhérents · Liste officielle : Google Sheet « BDE 26-27 »
           </p>
@@ -185,36 +184,7 @@ export function AccountsManager() {
             {syncing ? "Synchronisation…" : "Synchroniser avec le Google Sheet"}
           </Button>
         </div>
-        <form
-          onSubmit={handleAddExterne}
-          className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-muted/30 p-3"
-        >
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <UserPlus className="size-3.5" />
-            Ajouter un externe (Non-Stan) :
-          </span>
-          <Input
-            value={extFirst}
-            onChange={(e) => setExtFirst(e.target.value)}
-            placeholder="Prénom *"
-            className="h-8 w-40 bg-background text-sm"
-            required
-          />
-          <Input
-            value={extLast}
-            onChange={(e) => setExtLast(e.target.value)}
-            placeholder="Nom (optionnel)"
-            className="h-8 w-44 bg-background text-sm"
-          />
-          <Button
-            type="submit"
-            size="sm"
-            className="h-8 rounded-full"
-            disabled={addingExt || !extFirst.trim()}
-          >
-            {addingExt ? "Ajout…" : "Ajouter Non-Stan"}
-          </Button>
-        </form>
+        <QuickRosterBar showSyncButton={false} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-full sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -229,6 +199,7 @@ export function AccountsManager() {
             {(
               [
                 ["all", "Tous"],
+                ["unlinked", `Non liés au Sheet${unlinkedCount ? ` (${unlinkedCount})` : ""}`],
                 ["pending", "En attente"],
                 ["approved", "Validés"],
                 ["rejected", "Refusés"],
@@ -256,6 +227,7 @@ export function AccountsManager() {
             <TableHead>Nom</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Filière</TableHead>
+            <TableHead>Lien Sheet</TableHead>
             <TableHead>Adhérent BDE</TableHead>
             <TableHead>Statut</TableHead>
             <TableHead className="text-right">Actions</TableHead>
@@ -265,6 +237,7 @@ export function AccountsManager() {
           {filtered.map((p) => {
             const isBde = p.class_track !== "EXT" && isBdeAdminMember(p.first_name, p.last_name);
             const isAdh = Boolean(isBde || p.adhesion_status);
+            const linked = rosterLinks?.get(p.id);
             return (
               <TableRow key={p.id}>
                 <TableCell className="font-medium">
@@ -274,6 +247,20 @@ export function AccountsManager() {
                 <TableCell>
                   {classLabel(p.class_track) || "—"}
                   {p.age ? ` · ${p.age} ans` : ""}
+                </TableCell>
+                <TableCell className="text-xs">
+                  {linked ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 dark:text-emerald-300">
+                      <Link2 className="size-3" />
+                      {[linked.first_name, linked.last_name].filter(Boolean).join(" ")} ·{" "}
+                      {classLabel(linked.class_track)}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-muted-foreground">
+                      <Link2Off className="size-3" />
+                      Non lié
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell>
                   {p.class_track === "EXT" ? (
@@ -298,7 +285,9 @@ export function AccountsManager() {
                 </TableCell>
                 <TableCell>{labels[p.status]}</TableCell>
                 <TableCell className="space-x-2 text-right">
-                  {p.status === "pending" ? <RosterLink profileId={p.id} /> : null}
+                  {p.status !== "rejected" ? (
+                    <RosterLink profileId={p.id} linked={Boolean(linked)} />
+                  ) : null}
                   {p.status !== "approved" ? (
                     <Button size="sm" onClick={() => setStatus(p.id, "approved")}>
                       Accepter
@@ -328,8 +317,8 @@ type Candidate = {
   taken: boolean;
 };
 
-/** Suggests the closest roster rows for a pending account; one click links and approves it. */
-function RosterLink({ profileId }: { profileId: string }) {
+/** Suggests the closest roster rows for an account; one click links it to the Sheet and updates class/adhesion. */
+function RosterLink({ profileId, linked }: { profileId: string; linked: boolean }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const { data = [], isLoading } = useQuery<Candidate[]>({
@@ -354,20 +343,24 @@ function RosterLink({ profileId }: { profileId: string }) {
           ? "Cet élève est déjà lié à un autre compte."
           : error.message,
       );
-    toast.success("Compte lié au Sheet et validé.");
+    toast.success("Compte lié au Sheet et synchronisé.");
     setOpen(false);
-    qc.invalidateQueries({ queryKey: ["accounts"] });
+    void qc.invalidateQueries({ queryKey: ["accounts"] });
+    void qc.invalidateQueries({ queryKey: ["admin_roster_links"] });
+    void qc.invalidateQueries({ queryKey: ["admin_roster_list"] });
   }
   if (!open)
     return (
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-        Lier au Sheet
+      <Button size="sm" variant={linked ? "ghost" : "outline"} onClick={() => setOpen(true)}>
+        {linked ? "Relier" : "Lier au Sheet"}
       </Button>
     );
   return (
     <span className="inline-flex flex-col items-end gap-1 align-top">
       {isLoading ? (
         <span className="text-xs text-muted-foreground">…</span>
+      ) : data.length === 0 ? (
+        <span className="text-xs text-muted-foreground">Aucun proche sur le Sheet</span>
       ) : (
         data.map((c) => (
           <Button
@@ -377,7 +370,7 @@ function RosterLink({ profileId }: { profileId: string }) {
             disabled={c.taken}
             onClick={() => link(c.id)}
           >
-            {c.first_name} {c.last_name} · {classLabel(c.class_track)}
+            {[c.first_name, c.last_name].filter(Boolean).join(" ")} · {classLabel(c.class_track)}
             {c.taken ? " (déjà lié)" : ""}
           </Button>
         ))

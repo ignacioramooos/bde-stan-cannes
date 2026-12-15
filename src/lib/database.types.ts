@@ -252,6 +252,16 @@ export type Database = {
         Args: Record<never, never>;
         Returns: { id: number; age: number | null; gender: string | null }[];
       };
+      admin_roster_links: {
+        Args: Record<never, never>;
+        Returns: {
+          roster_id: number;
+          profile_id: string;
+          first_name: string;
+          last_name: string;
+          class_track: string;
+        }[];
+      };
       admin_apply_adherents: {
         Args: { _roster_ids: number[]; _profile_ids: string[]; _replace: boolean };
         Returns: { roster_updated: number };

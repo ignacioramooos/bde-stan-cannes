@@ -30,7 +30,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { afterclassEndsAt } from "@/lib/afterclass";
-import { syncRosterFromSheet } from "@/lib/roster-sheet.functions";
+import { addExterneToRoster, syncRosterFromSheet } from "@/lib/roster-sheet.functions";
+import { QuickRosterBar } from "./QuickRosterBar";
 import { supabase } from "@/lib/supabase";
 import { isSameCannesDay } from "@/lib/ticket-email-template";
 import {
@@ -285,6 +286,8 @@ export function EventsAdmin() {
           </Button>
         </div>
       </div>
+
+      <QuickRosterBar showSyncButton={false} />
 
       {isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : null}
 
@@ -2053,6 +2056,15 @@ function CashSalePanel({
         _message: invitationMessage.trim() || null,
       });
       if (error) throw error;
+      if (!selectedUserId && external && firstName.trim()) {
+        const { data: sess } = await supabase.auth.getSession();
+        const token = sess.session?.access_token;
+        if (token) {
+          void addExterneToRoster({
+            data: { accessToken: token, firstName: firstName.trim(), lastName: lastName.trim() },
+          }).catch(() => {});
+        }
+      }
       const tr = tiers.find((t) => t.id === tierId);
       const hasRecipientEmail = Boolean(email.trim() || selectedUserId);
       toast.success(

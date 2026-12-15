@@ -1,6 +1,6 @@
-import { ticketsLink } from "@/lib/navigation";
+import { adminLink, ticketsLink } from "@/lib/navigation";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, ScanLine, Shield, UserRound } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { signOut } from "@/lib/supabase";
 import {
@@ -9,11 +9,12 @@ import {
   DropdownMenuTrigger,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 
 export function AuthButton() {
-  const { session, profile, isAdherent, isBdeMember, loading } = useAuth();
+  const { session, profile, isAdmin, isAdherent, isBdeMember, loading } = useAuth();
   const navigate = useNavigate();
   const router = useRouter({ warn: false });
   const pathname = router?.state?.location?.pathname ?? "/";
@@ -57,6 +58,24 @@ export function AuthButton() {
         <DropdownMenuItem asChild>
           <Link to={ticketsLink.to}>{ticketsLink.label}</Link>
         </DropdownMenuItem>
+        {isAdmin ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to={adminLink.to}>
+                <Shield className="size-4 text-primary" />
+                Espace BDE (Admin)
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/admin/scanner">
+                <ScanLine className="size-4 text-primary" />
+                Scanner QR entrée
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         <DropdownMenuItem
           onSelect={async () => {
             try {

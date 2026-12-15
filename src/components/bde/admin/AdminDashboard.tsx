@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { QuickRosterBar } from "./QuickRosterBar";
 import { useAdminMetrics } from "@/hooks/use-bde-data";
 
 import { rowsToCsv, rowsToXlsx, type ExportRow } from "@/lib/admin-exports";
@@ -63,8 +64,13 @@ export function AdminDashboard() {
   const chronological = [...byEvent].sort(
     (a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at),
   );
+  const currentCutoff = Date.now() - 6 * 3600000;
   const currentEvent =
-    chronological.find((e) => Date.parse(e.starts_at) > Date.now() - 6 * 3600000) ??
+    byEvent.find(
+      (e) =>
+        e.event_id === AFTERCLASS_BAL_MASQUE_EVENT_ID && Date.parse(e.starts_at) > currentCutoff,
+    ) ??
+    chronological.find((e) => Date.parse(e.starts_at) > currentCutoff) ??
     chronological.at(-1);
   const cards = [
     {
@@ -124,6 +130,8 @@ export function AdminDashboard() {
           </div>
         ))}
       </div>
+
+      <QuickRosterBar />
 
       {eventsWithActivity.length > 0 ? (
         <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs">

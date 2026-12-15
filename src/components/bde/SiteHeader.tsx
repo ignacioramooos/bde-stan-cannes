@@ -49,7 +49,7 @@ export function SiteHeader() {
         <Link to="/" aria-label="BDE Stan Cannes, accueil">
           <BdeLogo variant="horizontal" className="h-7 w-auto max-w-[150px]" />
         </Link>
-        <nav className="hidden xl:flex items-center gap-5" aria-label="Navigation principale">
+        <nav className="hidden lg:flex items-center gap-5" aria-label="Navigation principale">
           {primary.map((l) => (
             <Link
               key={l.to}
@@ -106,7 +106,7 @@ export function SiteHeader() {
           <AuthButton />
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger
-              className="grid size-10 place-items-center xl:hidden"
+              className="grid size-10 place-items-center lg:hidden"
               aria-label="Ouvrir le menu"
             >
               <Menu />
