@@ -19,7 +19,8 @@ export const Route = createFileRoute("/formulaires/")({
       { title: "Formulaires · BDE Stan Cannes" },
       {
         name: "description",
-        content: "Formulaires rapides du BDE Stanislas Cannes (bénévolat, inscriptions, équipes) accessibles sans connexion.",
+        content:
+          "Formulaires rapides du BDE Stanislas Cannes (bénévolat, inscriptions, équipes) accessibles sans connexion.",
       },
     ],
   }),
@@ -58,9 +59,7 @@ function FormulairesIndexPage() {
                   /formulaires/{f.slug}
                 </span>
               </div>
-              <h2 className="mt-3 text-lg font-semibold text-foreground">
-                {f.title}
-              </h2>
+              <h2 className="mt-3 text-lg font-semibold text-foreground">{f.title}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{f.subtitle}</p>
             </div>
             <div className="mt-5 flex flex-wrap items-center gap-2">

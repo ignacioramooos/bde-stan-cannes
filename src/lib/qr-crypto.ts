@@ -27,7 +27,7 @@ export function sha256Bytes(msg: Uint8Array): Uint8Array {
   let h7 = 0x5be0cd19;
 
   const bitLen = msg.length * 8;
-  const padLen = ((msg.length + 9 + 63) & ~63);
+  const padLen = (msg.length + 9 + 63) & ~63;
   const padded = new Uint8Array(padLen);
   padded.set(msg);
   padded[msg.length] = 0x80;
@@ -46,7 +46,14 @@ export function sha256Bytes(msg: Uint8Array): Uint8Array {
       w[i] = (w[i - 16]! + s0 + w[i - 7]! + s1) >>> 0;
     }
 
-    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    let a = h0,
+      b = h1,
+      c = h2,
+      d = h3,
+      e = h4,
+      f = h5,
+      g = h6,
+      h = h7;
     for (let i = 0; i < 64; i++) {
       const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
       const ch = (e & f) ^ (~e & g);
@@ -126,7 +133,11 @@ export function qrSignV2(key: string, win: number): string {
   return hmacSha256Hex(String(Math.floor(win)), key).slice(0, 32);
 }
 
-export function buildBde2QrToken(ticketId: string, key: string, epochSeconds: number): {
+export function buildBde2QrToken(
+  ticketId: string,
+  key: string,
+  epochSeconds: number,
+): {
   token: string;
   window: number;
   secondsRemaining: number;
@@ -142,8 +153,26 @@ export function buildBde2QrToken(ticketId: string, key: string, epochSeconds: nu
   };
 }
 
+// Only unwrap ticket links. Authenticity and check-in remain exclusively in scan_ticket.
+export function extractQrToken(raw: string): string {
+  const value = raw.trim();
+  if (/^BDE[123]\./.test(value)) return value;
+  try {
+    const decoded = decodeURIComponent(value);
+    if (/^BDE[123]\./.test(decoded)) return decoded;
+    const url = new URL(decoded, "https://bdestancannes.com");
+    if (!["http:", "https:"].includes(url.protocol)) return value;
+    const token = /^\/api\/qr\/?$/.test(url.pathname)
+      ? url.searchParams.get("t")
+      : /^\/billet\/([^/]+)\/?$/.exec(url.pathname)?.[1];
+    return token && /^BDE[123]\./.test(token) ? token.trim() : value;
+  } catch {
+    return value;
+  }
+}
+
 export function parseScannedTicketId(rawToken: string): string | null {
-  const parts = rawToken.trim().split(".");
+  const parts = extractQrToken(rawToken).split(".");
   if (parts.length === 3 && parts[0] === "BDE3") return parts[1] || null;
   if (parts.length !== 4 || (parts[0] !== "BDE1" && parts[0] !== "BDE2")) return null;
   return parts[1] || null;
@@ -185,7 +214,12 @@ export interface CachedQrBundle {
 
 const STORAGE_PREFIX = "bde_qr_bundle_v2:";
 
-export function saveQrBundle(ticketId: string, key: string, serverEpochSec: number, clientNowMs = Date.now()): CachedQrBundle {
+export function saveQrBundle(
+  ticketId: string,
+  key: string,
+  serverEpochSec: number,
+  clientNowMs = Date.now(),
+): CachedQrBundle {
   const bundle: CachedQrBundle = {
     ticketId,
     key,

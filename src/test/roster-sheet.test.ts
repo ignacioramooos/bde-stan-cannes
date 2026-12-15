@@ -15,9 +15,23 @@ describe("parseRosterTab", () => {
       ["", "Adhesion Rate (%)", "", "59.5%"],
     ]);
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toEqual({ class: "BL1", last: "BARAZNA", first: "Romain", adherent: true, gender: "M", age: "17" });
+    expect(rows[0]).toEqual({
+      class: "BL1",
+      last: "BARAZNA",
+      first: "Romain",
+      adherent: true,
+      gender: "M",
+      age: "17",
+    });
     expect(rows[1]?.adherent).toBe(false);
-    expect(rows[2]).toEqual({ class: "BL1", last: "DUPONT", first: "Camille", adherent: true, gender: "F", age: "19" });
+    expect(rows[2]).toEqual({
+      class: "BL1",
+      last: "DUPONT",
+      first: "Camille",
+      adherent: true,
+      gender: "F",
+      age: "19",
+    });
   });
 });
 
@@ -39,8 +53,29 @@ describe("parseExternesTab", () => {
     expect(rows.every((r) => r.class === "EXT" && !r.adherent)).toBe(true);
     expect(rows[1]).toMatchObject({ first: "Tim", last: "" });
     expect(rows[2]?.age).toBe("");
-    expect(rows[3]).toEqual({ class: "EXT", last: "Guenego Billot", first: "Noé", adherent: false, gender: "", age: "" });
-    expect(rows[4]).toEqual({ class: "EXT", last: "MARTIN", first: "Alex", adherent: false, gender: "M", age: "20" });
-    expect(rows[5]).toEqual({ class: "EXT", last: "", first: "Léo", adherent: false, gender: "", age: "" });
+    expect(rows[3]).toEqual({
+      class: "EXT",
+      last: "Guenego Billot",
+      first: "Noé",
+      adherent: false,
+      gender: "",
+      age: "",
+    });
+    expect(rows[4]).toEqual({
+      class: "EXT",
+      last: "MARTIN",
+      first: "Alex",
+      adherent: false,
+      gender: "M",
+      age: "20",
+    });
+    expect(rows[5]).toEqual({
+      class: "EXT",
+      last: "",
+      first: "Léo",
+      adherent: false,
+      gender: "",
+      age: "",
+    });
   });
 });

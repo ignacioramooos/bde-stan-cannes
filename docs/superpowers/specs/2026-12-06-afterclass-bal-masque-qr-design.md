@@ -70,7 +70,7 @@ Today:
      - If `t.eligibility = 'non_adherent' and coalesce(p_adherent, false)` → `raise exception 'USE_ADHERENT_TIER'`.
 
 2. **Seed / Upsert the 17 December Event (*Builder call — editable in `/admin`*):**
-   - Ensure a published event exists for **Jeudi 17 décembre 2026 à 20h00 (Europe/Paris)** (`2026-12-17T19:00:00Z`) if no December 2026 event exists yet:
+   - Ensure a published event exists for **Jeudi 17 décembre 2026 à 19h20 (Cannes)** (`2026-12-17T18:20:00Z`) if no December 2026 event exists yet:
      - `title`: `"After-Class #2 — Bal Masqué"`
      - `description`: `"Soirée de fin du premier semestre · Thème : Bal Masqué. Réservation nominative et billet QR obligatoire à l'entrée."`
      - `location`: `"Cannes (lieu communiqué par le BDE)"` (editable in `/admin` → Billetterie)

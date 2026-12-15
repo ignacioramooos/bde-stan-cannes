@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { canChangeVote, PollCard } from "@/components/bde/polls/PollCard";
-import { hoodieOrdersToRows } from "@/components/bde/admin/AdminDashboard";
+import { canChangeVote } from "@/lib/votes";
+import { PollCard } from "@/components/bde/polls/PollCard";
+import { hoodieOrdersToRows } from "@/lib/admin-exports";
 import { rowsToCsv } from "@/lib/admin-exports";
 import { mockPolls, type HoodieOrder } from "@/lib/bde-modules-mock";
 
 describe("modules BDE", () => {
-  const openPoll = { ...mockPolls[0]!, isClosed: false, options: [
-    { id: "a", label: "Halloween", votes: 3 },
-    { id: "b", label: "Jazz Club", votes: 1 },
-  ] };
+  const openPoll = {
+    ...mockPolls[0]!,
+    isClosed: false,
+    options: [
+      { id: "a", label: "Halloween", votes: 3 },
+      { id: "b", label: "Jazz Club", votes: 1 },
+    ],
+  };
 
   it("les statistiques sont visibles même sans compte validé", () => {
     render(<PollCard poll={openPoll} access="pending" />);

@@ -1,16 +1,21 @@
 import { useState } from "react";
-import { Download, Upload } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ArrowUpRight } from "lucide-react";
+import { ShareResource } from "./ShareResource";
+import { publicLink } from "@/lib/resource-proposal";
+
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useResources } from "@/hooks/use-bde-data";
 import { subjects, tracks, type Resource, type Subject, type Track } from "@/lib/bde-modules-mock";
 
-function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
+function Pill({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: string;
+}) {
   return (
     <button
       type="button"
@@ -43,90 +48,91 @@ export function ResourceFilters({
       <div>
         <p className="mb-2 text-sm text-muted-foreground">Filière</p>
         <div className="flex flex-wrap gap-1.5">
-          <Pill active={!track} onClick={() => onTrack(null)}>Toutes</Pill>
-          {tracks.map((t) => <Pill key={t} active={track === t} onClick={() => onTrack(t)}>{t}</Pill>)}
+          <Pill active={!track} onClick={() => onTrack(null)}>
+            Toutes
+          </Pill>
+          {tracks.map((t) => (
+            <Pill key={t} active={track === t} onClick={() => onTrack(t)}>
+              {t}
+            </Pill>
+          ))}
         </div>
       </div>
       <div>
         <p className="mb-2 text-sm text-muted-foreground">Matière</p>
         <div className="flex flex-wrap gap-1.5">
-          <Pill active={!subject} onClick={() => onSubject(null)}>Toutes</Pill>
-          {subjects.map((s) => <Pill key={s} active={subject === s} onClick={() => onSubject(s)}>{s}</Pill>)}
+          <Pill active={!subject} onClick={() => onSubject(null)}>
+            Toutes
+          </Pill>
+          {subjects.map((s) => (
+            <Pill key={s} active={subject === s} onClick={() => onSubject(s)}>
+              {s}
+            </Pill>
+          ))}
         </div>
       </div>
     </div>
   );
 }
 
-function ShareDialog() {
-  const [open, setOpen] = useState(false);
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" className="press rounded-full"><Upload /> Partager un document</Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader><DialogTitle>Partager un document</DialogTitle></DialogHeader>
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setOpen(false);
-            toast.info("Le partage de documents arrive bientôt : envoie-le au BDE en attendant.");
-          }}
-        >
-          <div className="space-y-1.5"><Label htmlFor="file">Fichier</Label><Input id="file" type="file" required /></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5"><Label>Filière</Label>
-              <Select required><SelectTrigger><SelectValue placeholder="Choisir" /></SelectTrigger>
-                <SelectContent>{tracks.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select>
-            </div>
-            <div className="space-y-1.5"><Label>Matière</Label>
-              <Select required><SelectTrigger><SelectValue placeholder="Choisir" /></SelectTrigger>
-                <SelectContent>{subjects.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>
-            </div>
-          </div>
-          <DialogFooter><Button type="submit">Envoyer</Button></DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 export function ResourceList({ resources }: { resources: Resource[] }) {
   return (
-    <div className="border-y border-border">
-      <Table>
-        <TableHeader><TableRow><TableHead>Fichier</TableHead><TableHead>Partagé par</TableHead><TableHead>Date</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
-        <TableBody>
-          {resources.length ? resources.map((r) => (
-            <TableRow key={r.id}>
-              <TableCell className="font-medium">{r.name}<span className="ml-2 text-xs text-muted-foreground">{r.track} · {r.subject}</span></TableCell>
-              <TableCell>{r.uploadedBy}</TableCell>
-              <TableCell>{r.date}</TableCell>
-              <TableCell><Button asChild variant="ghost" size="icon" aria-label={`Télécharger ${r.name}`}><a href={r.url} download><Download /></a></Button></TableCell>
-            </TableRow>
-          )) : (
-            <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">Aucun document pour ce filtre.</TableCell></TableRow>
-          )}
-        </TableBody>
-      </Table>
-    </div>
+    <ul className="divide-y border-y">
+      {resources.map((r) => (
+        <li key={r.id}>
+          <a
+            href={r.url}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-4 py-5 hover:text-primary"
+          >
+            <div className="min-w-0 mr-auto">
+              <h3 className="font-bold text-lg">{r.name}</h3>
+              <p className="text-sm text-muted-foreground">
+                {[r.track, r.subject, r.uploadedBy, r.date].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+            <ArrowUpRight className="shrink-0" />
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 export function ResourceHub() {
-  const { data = [] } = useResources();
+  const { data = [], isLoading, isError, refetch } = useResources();
+  const [q, setQ] = useState("");
   const [track, setTrack] = useState<Track | null>(null);
   const [subject, setSubject] = useState<Subject | null>(null);
-  const filtered = data.filter((r) => (!track || r.track === track) && (!subject || r.subject === subject));
+  const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const matches = (s: string) => norm(s).includes(norm(q.trim()));
+  const filtered = data.filter(
+    (r) =>
+      publicLink(r.url) &&
+      (!track || r.track === track) &&
+      (!subject || r.subject === subject) &&
+      matches([r.name, r.track, r.subject].join(" ")),
+  );
+  const showMath =
+    (!track || track === "MPSI") &&
+    (!subject || subject === "Mathématiques") &&
+    matches("MPSI Mathématiques Foro Agora Maths");
   return (
-    <div className="space-y-12">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <ResourceFilters track={track} subject={subject} onTrack={setTrack} onSubject={setSubject} />
-        <ShareDialog />
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center gap-4 justify-between">
+        <Input
+          type="search"
+          placeholder="Rechercher une fiche, une matière…"
+          aria-label="Rechercher une fiche"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          className="max-w-md bg-card h-11"
+        />
+        <ShareResource />
       </div>
-      {(!track || track === "MPSI") && (!subject || subject === ("Mathématiques" as Subject)) ? (
+      <ResourceFilters track={track} subject={subject} onTrack={setTrack} onSubject={setSubject} />
+      {showMath ? (
         <a
           href="https://foroagora.org/maths"
           target="_blank"
@@ -136,12 +142,43 @@ export function ResourceHub() {
           <div>
             <p className="text-sm opacity-70">MPSI · Mathématiques</p>
             <p className="mt-2 text-3xl font-semibold tracking-tight">Foro Agora Maths</p>
-            <p className="mt-2 max-w-[50ch] opacity-80">Exercices, cours et entraide en mathématiques pour la MPSI.</p>
+            <p className="mt-2 max-w-[50ch] opacity-80">
+              Exercices, cours et entraide en mathématiques pour la MPSI.
+            </p>
           </div>
-          <span className="text-sm font-medium underline underline-offset-4 transition-transform group-hover:translate-x-0.5">foroagora.org/maths ↗</span>
+          <span className="text-sm font-medium underline underline-offset-4 transition-transform group-hover:translate-x-0.5">
+            foroagora.org/maths ↗
+          </span>
         </a>
       ) : null}
-      <ResourceList resources={filtered} />
+      {isLoading ? (
+        <p>Chargement des fiches…</p>
+      ) : isError ? (
+        <p>
+          Fiches indisponibles.{" "}
+          <button className="underline" onClick={() => void refetch()}>
+            Réessayer
+          </button>
+        </p>
+      ) : filtered.length ? (
+        <ResourceList resources={filtered} />
+      ) : (
+        !showMath && (
+          <p>
+            Aucune fiche pour cette recherche.{" "}
+            <button
+              className="underline"
+              onClick={() => {
+                setQ("");
+                setTrack(null);
+                setSubject(null);
+              }}
+            >
+              Tout afficher
+            </button>
+          </p>
+        )
+      )}
     </div>
   );
 }

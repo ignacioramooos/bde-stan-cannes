@@ -1,6 +1,17 @@
 /** "BDE 26-27" Google Sheet: one tab per class, columns B..G = Num., Nom, Prénom, Adhère ?, Âge, Genre. */
 export const ROSTER_SHEET_ID = "18WhBn5rUYZ45KEEalVy1U1a6xUmpzJGuXxjXujXwQHM";
-export const ROSTER_CLASS_TABS = ["BL1", "BL2", "ECG1", "ECG2", "MP", "MPSI", "PCSI", "PSI", "STS1", "STS2"] as const;
+export const ROSTER_CLASS_TABS = [
+  "BL1",
+  "BL2",
+  "ECG1",
+  "ECG2",
+  "MP",
+  "MPSI",
+  "PCSI",
+  "PSI",
+  "STS1",
+  "STS2",
+] as const;
 
 export interface RosterSheetRow {
   class: string;
@@ -11,7 +22,8 @@ export interface RosterSheetRow {
   age: string;
 }
 
-const SUMMARY_OR_HEADER_RE = /^(total\b|non-?adh[eé]rents?\b|adhesion\b|adh[eé]sion\b|taux\b|nom\b|pr[eé]nom\b|num\.?$)/i;
+const SUMMARY_OR_HEADER_RE =
+  /^(total\b|non-?adh[eé]rents?\b|adhesion\b|adh[eé]sion\b|taux\b|nom\b|pr[eé]nom\b|num\.?$)/i;
 const PURE_NUMBER_OR_PCT_RE = /^\d+([.,]\d+)?%?$/;
 
 function isValidNameCell(v: string): boolean {
@@ -56,7 +68,8 @@ export function parseExternesTab(values: string[][]): RosterSheetRow[] {
     if (numbered) {
       if (!first) continue;
     } else {
-      if (num || !isValidNameCell(first ?? "") || (last && SUMMARY_OR_HEADER_RE.test(last))) continue;
+      if (num || !isValidNameCell(first ?? "") || (last && SUMMARY_OR_HEADER_RE.test(last)))
+        continue;
     }
     out.push({
       class: EXTERNAL_CLASS,

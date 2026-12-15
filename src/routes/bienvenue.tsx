@@ -1,3 +1,4 @@
+import { sanitizeRedirect } from "@/lib/redirect";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -5,26 +6,28 @@ import { ModuleShell } from "@/components/bde/ModuleShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { classLabel } from "@/lib/afterclass-flow";
 import { useAuth } from "@/lib/auth";
 import { verifyStudentInRoster } from "@/lib/student-roster";
 import { reverifyStudentWithSheet } from "@/lib/roster-sheet.functions";
 import { supabase } from "@/lib/supabase";
-import { tracks } from "@/lib/bde-modules-mock";
+import { CLASS_OPTIONS, classLabel, toClassOption } from "@/lib/afterclass-flow";
 
 export const Route = createFileRoute("/bienvenue")({
   staticData: { sitemap: false },
   ssr: false,
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
-    const r = search["redirect"];
-    return typeof r === "string" && r.startsWith("/") && !r.startsWith("//") ? { redirect: r } : {};
+    const r = sanitizeRedirect(search["redirect"]);
+    return r ? { redirect: r } : {};
   },
   head: () => ({
     meta: [
       { title: "Bienvenue · BDE Stan Cannes" },
       { name: "description", content: "Complète ton profil élève pour rejoindre l'espace du BDE." },
       { property: "og:title", content: "Bienvenue · BDE Stan Cannes" },
-      { property: "og:description", content: "Complète ton profil élève pour rejoindre l'espace du BDE." },
+      {
+        property: "og:description",
+        content: "Complète ton profil élève pour rejoindre l'espace du BDE.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -37,7 +40,7 @@ function Onboarding() {
   const { session, profile, loading, refresh, access } = useAuth();
   const { redirect: redirectTo } = Route.useSearch();
   const navigate = useNavigate();
-  const [f, setF] = useState({ first_name: "", last_name: "", class_track: tracks[0] as string, age: "" });
+  const [f, setF] = useState({ first_name: "", last_name: "", class_track: "MPSI", age: "" });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -46,7 +49,7 @@ function Onboarding() {
       setF({
         first_name: profile.first_name ?? "",
         last_name: profile.last_name ?? "",
-        class_track: profile.class_track ?? (tracks[0] as string),
+        class_track: toClassOption(profile.class_track) || "MPSI",
         age: profile.age ? String(profile.age) : "",
       });
   }, [loading, session, profile, navigate]);
@@ -56,7 +59,8 @@ function Onboarding() {
     if (k === "first_name" || k === "last_name") {
       const m = verifyStudentInRoster(next.first_name, next.last_name);
       if (m.matched && m.classTrack) {
-        next.class_track = m.classTrack;
+        if (next.class_track !== "EXT")
+          next.class_track = toClassOption(m.classTrack) || next.class_track;
       }
     }
     setF(next);
@@ -68,9 +72,9 @@ function Onboarding() {
     e.preventDefault();
     if (!session) return;
     setBusy(true);
-    const db = supabase as any;
-    const match = verifyStudentInRoster(f.first_name, f.last_name);
-    const finalTrack = match.matched && match.classTrack ? match.classTrack : f.class_track;
+    const db = supabase;
+
+    const finalTrack = f.class_track;
 
     const { error } = await db
       .from("profiles")
@@ -125,35 +129,80 @@ function Onboarding() {
     const isApprovedNow = serverMatched || access === "approved";
     toast.success(
       serverMatched
-        ? `Compte reconnu (${classLabel(serverTrack)}${serverAdherent ? " · Adhérent BDE" : " · Non-adhérent"}) — accès activé !`
-        : "Profil enregistré. Ton nom n'apparaît pas sur la liste officielle : le BDE va valider ton compte manuellement."
+        ? `Compte reconnu (${classLabel(serverTrack)}${serverTrack !== "EXT" && serverAdherent ? " · Adhérent BDE" : " · Non-adhérent"}) — accès activé !`
+        : "Profil enregistré. Ton nom n'apparaît pas sur la liste officielle : le BDE va valider ton compte manuellement.",
     );
     void navigate({
-      to: (isApprovedNow ? (redirectTo ?? "/evenements") : "/en-attente") as any,
-      search: !isApprovedNow && redirectTo ? { redirect: redirectTo } : undefined,
-    } as any);
+      to: isApprovedNow ? (redirectTo ?? "/evenements") : "/en-attente",
+      search: !isApprovedNow && redirectTo ? { redirect: redirectTo } : {},
+    });
   }
 
   return (
-    <ModuleShell title="Bienvenue" intro="Renseigne ton prénom et ton nom officiels : les élèves inscrits sur la liste Stanislas sont acceptés automatiquement.">
+    <ModuleShell
+      title="Bienvenue"
+      intro="Renseigne ton prénom et ton nom officiels : les élèves inscrits sur la liste Stanislas sont acceptés automatiquement."
+    >
       <form onSubmit={submit} className="grid max-w-md grid-cols-2 gap-3">
-        <div><Label htmlFor="fn">Prénom</Label><Input id="fn" required value={f.first_name} onChange={set("first_name")} /></div>
-        <div><Label htmlFor="ln">Nom</Label><Input id="ln" required value={f.last_name} onChange={set("last_name")} /></div>
+        <div>
+          <Label htmlFor="fn">Prénom</Label>
+          <Input
+            id="fn"
+            autoComplete="given-name"
+            required
+            value={f.first_name}
+            onChange={set("first_name")}
+          />
+        </div>
+        <div>
+          <Label htmlFor="ln">Nom</Label>
+          <Input
+            id="ln"
+            autoComplete="family-name"
+            required
+            value={f.last_name}
+            onChange={set("last_name")}
+          />
+        </div>
         <div>
           <Label htmlFor="tr">Classe</Label>
-          <select id="tr" value={f.class_track} onChange={set("class_track")} className="mt-1 h-9 w-full rounded-sm border border-input bg-background px-2 text-sm">
-            {tracks.map((t) => <option key={t}>{t}</option>)}
-            <option value="EXT">Pas à Stanislas</option>
+          <select
+            id="tr"
+            value={f.class_track}
+            onChange={set("class_track")}
+            className="mt-1 h-9 w-full rounded-sm border border-input bg-background px-2 text-sm"
+          >
+            {CLASS_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </div>
-        <div><Label htmlFor="age">Âge</Label><Input id="age" type="number" min={14} max={40} required value={f.age} onChange={set("age")} /></div>
-        {rosterPreview.matched && (
+        <div>
+          <Label htmlFor="age">Âge</Label>
+          <Input
+            id="age"
+            type="number"
+            min={14}
+            max={40}
+            required
+            value={f.age}
+            onChange={set("age")}
+          />
+        </div>
+        {f.class_track !== "EXT" && rosterPreview.matched && (
           <p className="col-span-2 rounded-sm border border-primary/25 bg-primary/5 px-3 py-2 text-xs text-foreground">
-            Nom reconnu dans la liste officielle ({rosterPreview.classTrack}
-            {rosterPreview.adhesionStatus ? " · Statut Adhérent BDE actif" : ""}) — validation automatique immédiate.
+            Nom reconnu dans la liste officielle ({classLabel(rosterPreview.classTrack)}
+            {rosterPreview.adhesionStatus ? " · Statut Adhérent BDE actif" : ""}) — validation
+            automatique immédiate.
           </p>
         )}
-        <div className="col-span-2"><Button type="submit" disabled={busy}>{busy ? "Enregistrement…" : "Continuer"}</Button></div>
+        <div className="col-span-2">
+          <Button type="submit" disabled={busy}>
+            {busy ? "Enregistrement…" : "Continuer"}
+          </Button>
+        </div>
       </form>
     </ModuleShell>
   );

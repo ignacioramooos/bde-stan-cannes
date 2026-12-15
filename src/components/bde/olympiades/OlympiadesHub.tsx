@@ -37,18 +37,13 @@ const VOLUNTEER_SHIFT_OPTIONS = [
   "Fin d'après-midi : Tir à la corde, comptage & remise des prix (17h45 – 19h00)",
 ] as const;
 
-export function OlympiadesHub({
-  initialTab = "live",
-}: {
-  initialTab?: HubTab;
-}) {
+export function OlympiadesHub({ initialTab = "live" }: { initialTab?: HubTab }) {
   const { session, profile } = useAuth();
   const { data: liveState } = useOlympiadesState();
   const state = liveState ?? createInitialOlympiadesState();
 
   const [activeTab, setActiveTab] = useState<HubTab>(initialTab);
-  const [selectedSport, setSelectedSport] =
-    useState<OlympiadesSportCode>("basketball");
+  const [selectedSport, setSelectedSport] = useState<OlympiadesSportCode>("basketball");
 
   // Volunteer form state (No login required!)
   const [vFirstName, setVFirstName] = useState(profile?.first_name ?? "");
@@ -76,10 +71,7 @@ export function OlympiadesHub({
   const [cSubmitting, setCSubmitting] = useState(false);
   const [cSubmitted, setCSubmitted] = useState(false);
 
-  const generalStandings = useMemo(
-    () => computeGeneralStandings(state),
-    [state],
-  );
+  const generalStandings = useMemo(() => computeGeneralStandings(state), [state]);
   const poolStandings = useMemo(
     () => computePoolStandings(state.matches, selectedSport),
     [state.matches, selectedSport],
@@ -136,8 +128,8 @@ export function OlympiadesHub({
       );
       setVSubmitted(true);
       toast.success("Inscription bénévole enregistrée !");
-    } catch (err: any) {
-      toast.error(err?.message ?? "Erreur lors de l'envoi.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur lors de l'envoi.");
     } finally {
       setVSubmitting(false);
     }
@@ -169,8 +161,8 @@ export function OlympiadesHub({
       );
       setCSubmitted(true);
       toast.success(`Délégation ${cFiliere} enregistrée.`);
-    } catch (err: any) {
-      toast.error(err?.message ?? "Erreur lors de l'envoi.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur lors de l'envoi.");
     } finally {
       setCSubmitting(false);
     }
@@ -192,7 +184,9 @@ export function OlympiadesHub({
             Olympiades 2e année
           </h2>
           <p className="mt-3 max-w-[65ch] text-muted-foreground">
-            4 filières (BL, MPSI, PCSI, ECG) · 13h30 – 19h00 · Relais (13h45), Basket (14h00), Foot (15h45), Volley (16h45), Tir à la corde (17h45) · {completedCount}/{state.matches.length} matchs joués.{" "}
+            4 filières (BL, MPSI, PCSI, ECG) · 13h30 – 19h00 · Relais (13h45), Basket (14h00), Foot
+            (15h45), Volley (16h45), Tir à la corde (17h45) · {completedCount}/
+            {state.matches.length} matchs joués.{" "}
             <Link
               to="/stats"
               hash="olympiades"
@@ -202,9 +196,7 @@ export function OlympiadesHub({
             </Link>
           </p>
           {state.announcement ? (
-            <p className="mt-3 max-w-[65ch] text-sm text-foreground">
-              {state.announcement}
-            </p>
+            <p className="mt-3 max-w-[65ch] text-sm text-foreground">{state.announcement}</p>
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2 lg:col-span-4 lg:justify-end">
@@ -265,7 +257,8 @@ export function OlympiadesHub({
                   Classement Général Inter-Filières (4 Filières & 5 Épreuves)
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Poules (Basket, Foot, Volley) : 3 / 1 / 0 · Finales : +3 pts bonus · Relais : 6 / 4 / 3 / 2 (départage les égalités) · Tir à la corde : 1 pt / duel gagné
+                  Poules (Basket, Foot, Volley) : 3 / 1 / 0 · Finales : +3 pts bonus · Relais : 6 /
+                  4 / 3 / 2 (départage les égalités) · Tir à la corde : 1 pt / duel gagné
                 </p>
               </div>
               <span className="text-xs tabular-nums text-muted-foreground">
@@ -284,11 +277,15 @@ export function OlympiadesHub({
                     <th className="px-3 py-2.5">Rang</th>
                     <th className="px-3 py-2.5">Filière</th>
                     <th className="px-3 py-2.5">Effectif</th>
-                    <th className="px-3 py-2.5 text-right font-medium text-foreground">Relais (13h45)</th>
+                    <th className="px-3 py-2.5 text-right font-medium text-foreground">
+                      Relais (13h45)
+                    </th>
                     <th className="px-3 py-2.5 text-right">Basket (14h00)</th>
                     <th className="px-3 py-2.5 text-right">Foot (15h45)</th>
                     <th className="px-3 py-2.5 text-right">Volley (16h45)</th>
-                    <th className="px-3 py-2.5 text-right font-medium text-foreground">Corde (17h45)</th>
+                    <th className="px-3 py-2.5 text-right font-medium text-foreground">
+                      Corde (17h45)
+                    </th>
                     <th className="px-3 py-2.5 text-right">Finales (+3)</th>
                     <th className="px-3 py-2.5 text-right font-bold text-foreground">
                       Total Points
@@ -298,13 +295,12 @@ export function OlympiadesHub({
                 <tbody className="divide-y divide-border">
                   {generalStandings.map((row) => (
                     <tr key={row.team} className="hover:bg-muted/20">
-                      <td className="px-3 py-2.5 font-bold text-foreground">
-                        #{row.rank}
-                      </td>
+                      <td className="px-3 py-2.5 font-bold text-foreground">#{row.rank}</td>
                       <td className="px-3 py-2.5">
                         <div className="flex items-center gap-2">
                           <span className="inline-flex items-center rounded-md bg-background px-2 py-0.5 text-sm font-semibold">
-                            {row.meta.label} <span className="ml-1 text-xs text-muted-foreground">({row.team})</span>
+                            {row.meta.label}{" "}
+                            <span className="ml-1 text-xs text-muted-foreground">({row.team})</span>
                           </span>
                         </div>
                       </td>
@@ -327,7 +323,8 @@ export function OlympiadesHub({
               </table>
             </div>
             <p className="border-t border-border/60 px-5 py-2.5 text-[11px] text-muted-foreground">
-              En cas d'égalité au classement final, la filière la mieux classée au relais passe devant. Responsables des scores : Rwann, George.
+              En cas d'égalité au classement final, la filière la mieux classée au relais passe
+              devant. Responsables des scores : Rwann, George.
             </p>
           </div>
 
@@ -384,9 +381,7 @@ export function OlympiadesHub({
                         <th className="px-2 py-2 text-center">N</th>
                         <th className="px-2 py-2 text-center">P</th>
                         <th className="px-2 py-2 text-right">Diff</th>
-                        <th className="px-2.5 py-2 text-right font-bold text-foreground">
-                          Pts
-                        </th>
+                        <th className="px-2.5 py-2 text-right font-bold text-foreground">Pts</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -468,9 +463,7 @@ export function OlympiadesHub({
                         <div className="flex items-center gap-2 font-semibold">
                           <span className="w-20 text-right">{labelA}</span>
                           <span className="rounded border border-border bg-muted/40 px-2 py-0.5 text-xs font-bold text-foreground">
-                            {m.status === "upcoming"
-                              ? "vs"
-                              : `${m.scoreA} - ${m.scoreB}`}
+                            {m.status === "upcoming" ? "vs" : `${m.scoreA} - ${m.scoreB}`}
                           </span>
                           <span className="w-20 text-left">{labelB}</span>
                         </div>
@@ -535,11 +528,10 @@ export function OlympiadesHub({
                             ) : null}
                           </div>
                         </td>
+                        <td className="px-3 py-2.5 text-xs text-muted-foreground">{sp.format}</td>
                         <td className="px-3 py-2.5 text-xs text-muted-foreground">
-                          {sp.format}
-                        </td>
-                        <td className="px-3 py-2.5 text-xs text-muted-foreground">
-                          <span className="font-medium text-foreground">{sp.duration}</span> · {sp.ruleSummary}
+                          <span className="font-medium text-foreground">{sp.duration}</span> ·{" "}
+                          {sp.ruleSummary}
                         </td>
                       </tr>
                     ))}
@@ -638,7 +630,8 @@ export function OlympiadesHub({
                   </table>
                 </div>
                 <p className="border-t border-border/60 px-4 py-2.5 text-[11px] text-muted-foreground">
-                  En cas d'égalité au classement final, la filière la mieux classée au relais passe devant.
+                  En cas d'égalité au classement final, la filière la mieux classée au relais passe
+                  devant.
                 </p>
               </div>
 
@@ -650,15 +643,22 @@ export function OlympiadesHub({
                 </div>
                 <div className="divide-y divide-border text-xs">
                   {OLYMPIADES_VOLUNTEER_ROLES.map((vr) => (
-                    <div key={vr.role} className="flex items-start justify-between gap-2 px-4 py-2.5">
+                    <div
+                      key={vr.role}
+                      className="flex items-start justify-between gap-2 px-4 py-2.5"
+                    >
                       <div>
                         <span className="font-semibold text-foreground">{vr.role}</span>
                         {vr.provisional ? (
-                          <span className="ml-1.5 text-[10px] text-amber-700 dark:text-amber-300">(provisoire)</span>
+                          <span className="ml-1.5 text-[10px] text-amber-700 dark:text-amber-300">
+                            (provisoire)
+                          </span>
                         ) : null}
                         <p className="text-muted-foreground">{vr.when}</p>
                       </div>
-                      <span className="shrink-0 font-bold tabular-nums text-primary">{vr.count}</span>
+                      <span className="shrink-0 font-bold tabular-nums text-primary">
+                        {vr.count}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -816,9 +816,7 @@ export function OlympiadesHub({
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium">
-                    Remarque (optionnel)
-                  </label>
+                  <label className="mb-1.5 block text-sm font-medium">Remarque (optionnel)</label>
                   <input
                     type="text"
                     value={vNotes}
@@ -871,7 +869,9 @@ export function OlympiadesHub({
                   Feuille de Délégation 2A (Capitaines & Équipes)
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Aucune connexion requise · Facultatif (compositions annoncées à l'arbitre avant le coup d'envoi) · Sports co : mixité miroir · Relais : 2F+2G (F-G-F-G) · Corde : 4F+4G.
+                  Aucune connexion requise · Facultatif (compositions annoncées à l'arbitre avant le
+                  coup d'envoi) · Sports co : mixité miroir · Relais : 2F+2G (F-G-F-G) · Corde :
+                  4F+4G.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1036,12 +1036,8 @@ export function OlympiadesHub({
                   className="flex items-center justify-between rounded border border-border bg-muted/20 px-3 py-2 text-xs"
                 >
                   <div>
-                    <span className="inline-block text-sm font-semibold">
-                      {f.label}
-                    </span>
-                    <span className="ml-1 text-xs text-muted-foreground">
-                      ({f.code})
-                    </span>
+                    <span className="inline-block text-sm font-semibold">{f.label}</span>
+                    <span className="ml-1 text-xs text-muted-foreground">({f.code})</span>
                   </div>
                   <div className="text-right text-xs tabular-nums text-muted-foreground">
                     <div>

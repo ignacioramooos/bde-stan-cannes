@@ -51,8 +51,7 @@ export const Route = createFileRoute("/api/helloasso-webhook")({
           return new Response("Ignored", { status: 200 });
         }
 
-        const orderId =
-          eventType === "Order" ? body.data?.id : body.data?.order?.id;
+        const orderId = eventType === "Order" ? body.data?.id : body.data?.order?.id;
         if (!orderId) return new Response("No order id", { status: 200 });
 
         // Always verify back against HelloAsso API so webhook payloads cannot be spoofed.

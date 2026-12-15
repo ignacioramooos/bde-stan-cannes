@@ -33,21 +33,23 @@ async function fetchHaToken(): Promise<string> {
     (isSandbox() ? process.env["HELLOASSO_SANDBOX_CLIENT_SECRET"] : undefined) ||
     process.env["HELLOASSO_CLIENT_SECRET"];
   if (!id || !secret) throw new Error("Paiement non configuré");
-  const doFetch = () => fetch(`${apiBase()}/oauth2/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: id,
-      client_secret: secret,
-      grant_type: "client_credentials",
-    }),
-  });
+  const doFetch = () =>
+    fetch(`${apiBase()}/oauth2/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: id,
+        client_secret: secret,
+        grant_type: "client_credentials",
+      }),
+    });
   let res = await doFetch();
   for (let i = 0; res.status === 429 && i < 3; i++) {
     await new Promise((r) => setTimeout(r, 800 * (i + 1)));
     res = await doFetch();
   }
-  if (res.status === 429) throw new Error("Trop de demandes en même temps, réessaie dans une minute.");
+  if (res.status === 429)
+    throw new Error("Trop de demandes en même temps, réessaie dans une minute.");
   if (!res.ok) throw new Error(`HelloAsso auth ${res.status}`);
   const j = (await res.json()) as { access_token: string; expires_in?: number };
   const ttl = Math.max(60, (j.expires_in ?? 1800) - 120) * 1000;
@@ -110,7 +112,7 @@ export function sanitizeHelloAssoName(raw: string | null | undefined): string | 
 
 /** Creates a HelloAsso checkout for a reserved ticket and returns the payment page URL. */
 export const startTicketCheckout = createServerFn({ method: "POST" })
-  .inputValidator((d: { accessToken: string; ticketId: string; origin: string; backPath?: string }) => {
+  .validator((d: { accessToken: string; ticketId: string; origin: string; backPath?: string }) => {
     if (!d?.accessToken || !/^[0-9a-f-]{36}$/i.test(d.ticketId ?? ""))
       throw new Error("Requête invalide");
     if (!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(d.origin ?? ""))
@@ -188,7 +190,7 @@ type Intent = { order?: { id: number; payments?: { state?: string }[] } };
 
 /** Checks with HelloAsso whether the ticket's checkout was paid and, if so, marks it paid and sends the confirmation email. */
 export const confirmTicketPayment = createServerFn({ method: "POST" })
-  .inputValidator((d: { accessToken: string; ticketId: string; origin?: string }) => {
+  .validator((d: { accessToken: string; ticketId: string; origin?: string }) => {
     if (!d?.accessToken || !/^[0-9a-f-]{36}$/i.test(d.ticketId ?? ""))
       throw new Error("Requête invalide");
     return d;

@@ -7,15 +7,21 @@ export const Route = createFileRoute("/forum")({
   head: () => ({
     meta: [
       { title: "Forum des élèves · BDE Stan Cannes" },
-      { name: "description", content: "Discussions entre élèves, en clair ou en mode anonyme modéré." },
+      {
+        name: "description",
+        content: "Discussions entre élèves, en clair ou en mode anonyme modéré.",
+      },
       { property: "og:title", content: "Forum des élèves · BDE Stan Cannes" },
-      { property: "og:description", content: "Discussions entre élèves, en clair ou en mode anonyme modéré." },
+      {
+        property: "og:description",
+        content: "Discussions entre élèves, en clair ou en mode anonyme modéré.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (
-    <ModuleShell title="Forum" intro="Questions de cours, idées pour le BDE, entraide entre filières. En mode anonyme, ton nom reste caché aux autres élèves.">
+    <ModuleShell title="Forum" intro="Pose une question ou partage une idée avec ta promo.">
       <ForumLayout />
     </ModuleShell>
   ),

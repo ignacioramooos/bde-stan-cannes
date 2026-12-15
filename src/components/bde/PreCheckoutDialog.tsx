@@ -13,6 +13,7 @@ import { formatPrice } from "@/lib/ticketing";
 
 export type PreCheckoutTarget = {
   ticketId: string;
+  backPath?: string;
   eventTitle: string;
   tierName: string;
   priceCents: number;
@@ -33,7 +34,7 @@ export function PreCheckoutDialog({
   async function handleContinue() {
     if (!target || !accessToken || submitting) return;
     setSubmitting(true);
-    const redirected = await payForTicket(accessToken, target.ticketId);
+    const redirected = await payForTicket(accessToken, target.ticketId, target.backPath);
     if (!redirected) setSubmitting(false);
   }
 

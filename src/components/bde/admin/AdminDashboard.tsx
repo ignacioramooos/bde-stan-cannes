@@ -1,29 +1,42 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Banknote, CreditCard, Download, FileSpreadsheet, Ticket, Users, Wallet } from "lucide-react";
+import {
+  Banknote,
+  CreditCard,
+  Download,
+  FileSpreadsheet,
+  Ticket,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MemberBadge } from "@/components/bde/ModuleShell";
-import { isBdeAdminMember } from "@/lib/bde-team";
+
 import { useAdminMetrics } from "@/hooks/use-bde-data";
-import { AFTERCLASS_BAL_MASQUE_EVENT_ID } from "@/lib/afterclass";
+
 import { rowsToCsv, rowsToXlsx, type ExportRow } from "@/lib/admin-exports";
-import { mockHoodieOrders, type HoodieOrder } from "@/lib/bde-modules-mock";
+import { AFTERCLASS_BAL_MASQUE_EVENT_ID } from "@/lib/afterclass";
+import {
+  allRows,
+  fetchRoster,
+  rosterRows,
+  participantRows,
+  hoodieOrdersToRows,
+} from "@/lib/admin-exports";
+import { classLabel } from "@/lib/afterclass-flow";
+import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 
 const fmtEur = (cents: number) =>
   (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
-
-export function hoodieOrdersToRows(orders: HoodieOrder[]): ExportRow[] {
-  return orders.map((o) => ({
-    Nom: o.name,
-    Filière: o.track,
-    Adhérent: o.member ? "Oui" : "Non",
-    Taille: o.size,
-    "Prix (€)": o.price,
-  }));
-}
 
 function download(data: BlobPart, type: string, filename: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
@@ -35,13 +48,24 @@ function download(data: BlobPart, type: string, filename: string) {
 }
 
 export function AdminDashboard() {
-  const { data } = useAdminMetrics();
+  const { data, isError, refetch } = useAdminMetrics();
+  if (isError)
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3 py-4">
+        Chiffres indisponibles. Vérifie la connexion.
+        <Button variant="outline" onClick={() => void refetch()}>
+          Réessayer
+        </Button>
+      </div>
+    );
   const rev = data?.revenue;
   const byEvent = rev?.by_event ?? [];
+  const chronological = [...byEvent].sort(
+    (a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at),
+  );
   const currentEvent =
-    byEvent.find((e) => e.event_id === AFTERCLASS_BAL_MASQUE_EVENT_ID) ??
-    byEvent.find((e) => new Date(e.starts_at) >= new Date()) ??
-    byEvent[0];
+    chronological.find((e) => Date.parse(e.starts_at) > Date.now() - 6 * 3600000) ??
+    chronological.at(-1);
   const cards = [
     {
       label: "Fonds Récoltés",
@@ -62,9 +86,7 @@ export function AdminDashboard() {
     {
       label: "Espèces à encaisser",
       value: rev ? fmtEur(rev.cash_pending_cents) : "—",
-      sub: rev
-        ? `${rev.cash_pending_count} réservation(s) en attente d'espèces`
-        : undefined,
+      sub: rev ? `${rev.cash_pending_count} réservation(s) en attente d'espèces` : undefined,
       icon: Banknote,
     },
     {
@@ -85,14 +107,19 @@ export function AdminDashboard() {
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map(({ label, value, sub, icon: Icon }) => (
-          <div key={label} className="rounded-2xl border border-border/80 bg-card p-6 transition-colors hover:border-border">
+          <div
+            key={label}
+            className="rounded-2xl border border-border/80 bg-card p-6 transition-colors hover:border-border"
+          >
             <div className="flex items-center justify-between text-muted-foreground">
-              <p className="workspace-kicker">{label}</p>
+              <p className="text-sm font-medium">{label}</p>
               <span className="inline-flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <Icon className="size-4" />
               </span>
             </div>
-            <p className="font-display mt-3 text-3xl font-bold tabular-nums text-foreground">{value}</p>
+            <p className="font-display mt-3 text-3xl font-bold tabular-nums text-foreground">
+              {value}
+            </p>
             {sub ? <p className="mt-1.5 text-xs text-muted-foreground">{sub}</p> : null}
           </div>
         ))}
@@ -102,7 +129,9 @@ export function AdminDashboard() {
         <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 px-5 py-4">
             <div>
-              <h3 className="text-base font-semibold text-foreground">Recettes billetterie par événement</h3>
+              <h3 className="text-base font-semibold text-foreground">
+                Recettes billetterie par événement
+              </h3>
               <p className="text-xs text-muted-foreground">
                 Montants réellement encaissés (billets payés et entrés, hors événements de test).
               </p>
@@ -111,11 +140,14 @@ export function AdminDashboard() {
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <CreditCard className="size-3.5 text-primary" />
-                  HelloAsso : <strong className="text-foreground">{fmtEur(rev.online_cents)}</strong> ({rev.online_count})
+                  HelloAsso :{" "}
+                  <strong className="text-foreground">{fmtEur(rev.online_cents)}</strong> (
+                  {rev.online_count})
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Banknote className="size-3.5 text-emerald-600" />
-                  Espèces : <strong className="text-foreground">{fmtEur(rev.cash_cents)}</strong> ({rev.cash_count})
+                  Espèces : <strong className="text-foreground">{fmtEur(rev.cash_cents)}</strong> (
+                  {rev.cash_count})
                 </span>
               </div>
             ) : null}
@@ -140,7 +172,9 @@ export function AdminDashboard() {
                   <TableCell className="text-right tabular-nums text-muted-foreground">
                     {ev.free_count ?? 0}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{fmtEur(ev.online_cents)}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {fmtEur(ev.online_cents)}
+                  </TableCell>
                   <TableCell className="text-right tabular-nums">{fmtEur(ev.cash_cents)}</TableCell>
                   <TableCell className="text-right tabular-nums text-muted-foreground">
                     {ev.cash_pending_count > 0
@@ -160,263 +194,311 @@ export function AdminDashboard() {
   );
 }
 
-export function ExportManager({ orders = mockHoodieOrders }: { orders?: HoodieOrder[] }) {
-  const [activeTab, setActiveTab] = useState<"adherents" | "submissions" | "orders">("adherents");
+const exportsList = [
+  ["roster", "Liste officielle Roster"],
+  ["participants", "Participants payés par classe"],
+  ["profiles", "Comptes"],
+  ["submissions", "Formulaires"],
+  ["orders", "Commandes"],
+] as const;
 
-  const { data: profiles = [] } = useQuery({
+export function ExportManager() {
+  const [tab, setTab] = useState("roster");
+  const [filter, setFilter] = useState<"all" | "members" | "others">("all");
+  const [selection, setSelection] = useState("");
+  const roster = useQuery({
+    queryKey: ["export_roster"],
+    enabled: tab === "roster",
+    queryFn: () => fetchRoster(supabase),
+  });
+  const events = useQuery({
+    queryKey: ["export_events"],
+    enabled: tab === "participants",
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("events")
+        .select("id,title,starts_at")
+        .eq("test_only", false)
+        .order("starts_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+  const eventId =
+    selection ||
+    events.data?.find((e) => e.id === AFTERCLASS_BAL_MASQUE_EVENT_ID)?.id ||
+    events.data?.[0]?.id ||
+    "";
+  const participants = useQuery({
+    queryKey: ["export_checkins", eventId],
+    enabled: tab === "participants" && !!eventId,
+    queryFn: () =>
+      allRows((a, b) =>
+        supabase
+          .rpc("admin_event_checkins", { _event: eventId })
+          .in("status", ["paid", "used"])
+          .order("ticket_id")
+          .range(a, b),
+      ),
+    refetchInterval: 15000,
+  });
+  const profiles = useQuery({
     queryKey: ["export_profiles"],
-    enabled: !!supabase,
-    queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from("profiles")
-        .select("id, email, first_name, last_name, class_track, age, status, adhesion_status, created_at")
-        .order("created_at", { ascending: false });
-      if (error) return [];
-      return data ?? [];
-    },
+    enabled: tab === "profiles" || tab === "orders",
+    queryFn: () =>
+      allRows((a, b) =>
+        supabase
+          .from("profiles")
+          .select("id,email,first_name,last_name,class_track,age,status,adhesion_status,created_at")
+          .order("id")
+          .range(a, b),
+      ),
   });
-
-  const { data: formSubs = [] } = useQuery({
+  const orders = useQuery({
+    queryKey: ["export_hoodie_orders"],
+    enabled: tab === "orders",
+    queryFn: () =>
+      allRows((a, b) =>
+        supabase
+          .from("hoodie_orders")
+          .select(
+            "id,user_id,size,color,nickname,status,created_at,hoodie_products(name,price_cents)",
+          )
+          .neq("status", "cancelled")
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(a, b),
+      ),
+  });
+  const forms = useQuery({
     queryKey: ["export_form_submissions"],
-    enabled: !!supabase,
-    queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from("form_submissions")
-        .select("id, form_id, user_id, answers, created_at")
-        .order("created_at", { ascending: false });
-      if (error) return [];
-      return data ?? [];
-    },
+    enabled: tab === "submissions",
+    queryFn: () =>
+      allRows((a, b) =>
+        supabase
+          .from("form_submissions")
+          .select("id,form_id,answers,created_at")
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(a, b),
+      ),
   });
-
-  const handleExportProfiles = (format: "csv" | "xlsx") => {
-    const rows = profiles.map((p: any) => ({
-      Prénom: p.first_name || "",
-      Nom: p.last_name || "",
-      Email: p.email || "",
-      Filière: p.class_track || "—",
-      Âge: p.age ?? "—",
-      Statut: p.status === "approved" ? "Validé" : p.status === "pending" ? "En attente" : "Refusé",
-      "Adhérent BDE": p.adhesion_status ? "Oui" : "Non",
-      "Date inscription": p.created_at ? new Date(p.created_at).toLocaleDateString("fr-FR") : "",
-    }));
-    if (format === "csv") {
-      download(rowsToCsv(rows), "text/csv;charset=utf-8", "adherents-bde-stan.csv");
-    } else {
-      download(
-        rowsToXlsx(rows) as BlobPart,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "adherents-bde-stan.xlsx",
-      );
+  const source =
+    tab === "roster"
+      ? [roster]
+      : tab === "participants"
+        ? [events, participants]
+        : tab === "orders"
+          ? [profiles, orders]
+          : tab === "profiles"
+            ? [profiles]
+            : [forms];
+  const error = source.find((q) => q.isError);
+  const busy = source.some((q) => q.isLoading);
+  const byId = new Map(profiles.data?.map((p) => [p.id, p]));
+  function rows(): ExportRow[] {
+    switch (tab) {
+      case "roster":
+        return rosterRows(roster.data?.students ?? [], filter);
+      case "participants":
+        return participantRows(participants.data ?? [], false);
+      case "orders":
+        return (orders.data ?? []).map((o) => {
+          const p = byId.get(o.user_id);
+          const [base] = hoodieOrdersToRows([
+            {
+              name: [p?.first_name, p?.last_name].filter(Boolean).join(" ") || "—",
+              track: p?.class_track ?? "",
+              member: p?.class_track !== "EXT" && p?.adhesion_status === true,
+              size: o.size,
+              price: o.hoodie_products ? o.hoodie_products.price_cents / 100 : null,
+            },
+          ]);
+          return {
+            ...base,
+            Article: o.hoodie_products?.name ?? "",
+            Couleur: o.color,
+            Surnom: o.nickname,
+            Statut: o.status,
+            Date: o.created_at,
+          };
+        });
+      case "profiles":
+        return (profiles.data ?? []).map((p) => ({
+          Prénom: p.first_name,
+          Nom: p.last_name,
+          Email: p.email,
+          Filière: classLabel(p.class_track),
+          Âge: p.age,
+          Statut:
+            p.status === "approved" ? "Validé" : p.status === "pending" ? "En attente" : "Refusé",
+          "Adhérent BDE": p.class_track !== "EXT" && p.adhesion_status ? "Oui" : "Non",
+          "Date inscription": new Date(p.created_at).toLocaleDateString("fr-FR"),
+        }));
+      default:
+        return (forms.data ?? []).map((s) => {
+          const answers =
+            s.answers && typeof s.answers === "object" && !Array.isArray(s.answers)
+              ? s.answers
+              : {};
+          const fields = Object.fromEntries(
+            Object.entries(answers).map(([key, value]) => [
+              key,
+              typeof value === "object" ? JSON.stringify(value) : String(value ?? ""),
+            ]),
+          );
+          return {
+            ...fields,
+            ID: s.id,
+            Formulaire: s.form_id,
+            Date: new Date(s.created_at).toLocaleString("fr-FR"),
+          };
+        });
     }
-  };
-
-  const handleExportSubmissions = (format: "csv" | "xlsx") => {
-    const rows: ExportRow[] = formSubs.map((s: any) => {
-      const ans = s.answers && typeof s.answers === "object" ? s.answers : {};
-      return {
-        ID: s.id ?? "",
-        Formulaire: s.form_id ?? "",
-        Date: s.created_at ? new Date(s.created_at).toLocaleString("fr-FR") : "",
-        Prénom: ans.firstName ?? ans.prenom ?? "",
-        Nom: ans.lastName ?? ans.nom ?? ans.captainName ?? "",
-        Classe: ans.classTrack ?? ans.filiere ?? ans.classe ?? "",
-        Téléphone: ans.phone ?? ans.captainPhone ?? "",
-        "Choix 1 / Football": ans.choice1 ?? ans.footRef ?? "",
-        "Choix 2 / Volley": ans.choice2 ?? ans.volleyRef ?? "",
-        "Créneau / Basket": ans.shift ?? ans.basketRef ?? "",
-        "Relais / Corde / Notes":
-          ans.notes ??
-          ([ans.relaisRunners, ans.cordeSquad].filter(Boolean).join(" | ") ||
-            (typeof s.answers === "object" ? JSON.stringify(s.answers) : String(s.answers ?? ""))),
-      };
-    });
-    if (format === "csv") {
-      download(rowsToCsv(rows), "text/csv;charset=utf-8", "reponses-formulaires.csv");
-    } else {
-      download(
-        rowsToXlsx(rows) as BlobPart,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "reponses-formulaires.xlsx",
-      );
-    }
-  };
-
-  const handleExportOrders = (format: "csv" | "xlsx") => {
-    const rows = hoodieOrdersToRows(orders);
-    if (format === "csv") {
-      download(rowsToCsv(rows), "text/csv;charset=utf-8", "commande-pulls.csv");
-    } else {
-      download(
-        rowsToXlsx(rows) as BlobPart,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "commande-pulls.xlsx",
-      );
-    }
-  };
-
+  }
+  const list = rows();
+  const headers = Object.keys(list[0] ?? {});
+  const selectClass = "border rounded-lg bg-card px-3 py-2 text-sm w-full sm:w-auto max-w-full";
   return (
-    <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
-        <div>
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            <FileSpreadsheet className="size-5 text-primary" /> Centre d'exports & Formulaires
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            Télécharge les listes d'adhérents, formulaires et commandes au format Excel (.xlsx) ou CSV.
-          </p>
-        </div>
-        <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)}>
-          <TabsList>
-            <TabsTrigger value="adherents">Adhérents ({profiles.length})</TabsTrigger>
-            <TabsTrigger value="submissions">Formulaires ({formSubs.length})</TabsTrigger>
-            <TabsTrigger value="orders">Commandes ({orders.length})</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
-
-      {activeTab === "adherents" && (
-        <div>
-          <div className="flex items-center justify-between border-b border-border/60 bg-muted/30 px-5 py-3">
-            <span className="text-xs text-muted-foreground">{profiles.length} élèves inscrits enregistrés</span>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => handleExportProfiles("csv")}>
-                <Download className="size-3.5" /> CSV
-              </Button>
-              <Button size="sm" onClick={() => handleExportProfiles("xlsx")}>
-                <Download className="size-3.5" /> Excel (.xlsx)
-              </Button>
-            </div>
-          </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Élève</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Filière</TableHead>
-                <TableHead>Adhérent</TableHead>
-                <TableHead>Statut</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {profiles.length ? (
-                profiles.slice(0, 5).map((p: any) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="font-medium">
-                      {[p.first_name, p.last_name].filter(Boolean).join(" ") || "—"}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{p.email}</TableCell>
-                    <TableCell>{p.class_track ?? "—"}</TableCell>
-                    <TableCell>
-                      <MemberBadge member={p.adhesion_status === true} bde={isBdeAdminMember(p.first_name, p.last_name)} />
-                    </TableCell>
-                    <TableCell className="capitalize">{p.status}</TableCell>
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
-                    Aucun profil chargé.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+    <section className="space-y-5">
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="flex h-auto flex-wrap justify-start w-fit">
+          {exportsList.map(([value, label]) => (
+            <TabsTrigger key={value} value={value}>
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      {tab === "roster" && (
+        <div className="space-y-3">
+          <select
+            className={selectClass}
+            aria-label="Adhésion"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value as typeof filter)}
+          >
+            <option value="all">Tous les élèves</option>
+            <option value="members">Adhérents uniquement</option>
+            <option value="others">Non-adhérents uniquement</option>
+          </select>
+          {roster.data?.warning && (
+            <p role="alert" className="text-sm text-destructive">
+              {roster.data.warning}
+            </p>
+          )}
         </div>
       )}
-
-      {activeTab === "submissions" && (
-        <div>
-          <div className="flex items-center justify-between border-b border-border/60 bg-muted/30 px-5 py-3">
-            <span className="text-xs text-muted-foreground">{formSubs.length} réponse(s) reçue(s)</span>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" disabled={!formSubs.length} onClick={() => handleExportSubmissions("csv")}>
-                <Download className="size-3.5" /> CSV
-              </Button>
-              <Button size="sm" disabled={!formSubs.length} onClick={() => handleExportSubmissions("xlsx")}>
-                <Download className="size-3.5" /> Excel (.xlsx)
-              </Button>
-            </div>
-          </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Formulaire</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Réponses</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {formSubs.length ? (
-                formSubs.map((s: any) => (
-                  <TableRow key={s.id}>
-                    <TableCell className="font-medium">{s.form_id}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {new Date(s.created_at).toLocaleString("fr-FR")}
-                    </TableCell>
-                    <TableCell className="text-xs font-mono">
-                      {JSON.stringify(s.answers)}
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
-                    Aucune réponse pour le moment. Les formulaires soumis apparaîtront ici.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+      {tab === "participants" && (
+        <select
+          className={selectClass}
+          aria-label="Événement"
+          value={eventId}
+          onChange={(e) => setSelection(e.target.value)}
+        >
+          {events.data?.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.title}
+            </option>
+          ))}
+        </select>
       )}
-
-      {activeTab === "orders" && (
-        <div>
-          <div className="flex items-center justify-between border-b border-border/60 bg-muted/30 px-5 py-3">
-            <span className="text-xs text-muted-foreground">{orders.length} commande(s)</span>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => handleExportOrders("csv")}>
-                <Download className="size-3.5" /> CSV
-              </Button>
-              <Button size="sm" onClick={() => handleExportOrders("xlsx")}>
-                <Download className="size-3.5" /> Excel (.xlsx)
-              </Button>
-            </div>
-          </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nom</TableHead>
-                <TableHead>Filière</TableHead>
-                <TableHead>Taille</TableHead>
-                <TableHead className="text-right">Prix</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {orders.length ? (
-                orders.map((o) => (
-                  <TableRow key={o.name}>
-                    <TableCell className="font-medium">
-                      <span className="mr-2">{o.name}</span>
-                      <MemberBadge member={o.member} />
-                    </TableCell>
-                    <TableCell>{o.track}</TableCell>
-                    <TableCell>{o.size}</TableCell>
-                    <TableCell className="text-right">{o.price} €</TableCell>
-                  </TableRow>
-                ))
-              ) : (
+      {error ? (
+        <p role="alert">
+          Export indisponible.{" "}
+          <button className="underline" onClick={() => void error.refetch()}>
+            Réessayer
+          </button>
+        </p>
+      ) : busy ? (
+        <p role="status">Chargement…</p>
+      ) : !list.length ? (
+        <p>Aucune donnée pour cette sélection.</p>
+      ) : (
+        <>
+          <ExportActions
+            title={
+              (tab === "participants" ? "Liste complète + Mineurs" : "Exporter la sélection") +
+              " (" +
+              list.length +
+              ")"
+            }
+            name={
+              tab === "participants"
+                ? "participants-" + eventId
+                : tab === "roster"
+                  ? "roster-" + filter
+                  : tab
+            }
+            rows={list}
+          />
+          {tab === "participants" && (
+            <ExportActions
+              title="Tableau par colonnes de classe"
+              name={"classes-" + eventId}
+              rows={participantRows(participants.data ?? [], true)}
+            />
+          )}
+          <div className="rounded-xl border overflow-x-auto">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
-                    Aucune commande enregistrée.
-                  </TableCell>
+                  {headers.map((k) => (
+                    <TableHead key={k}>{k}</TableHead>
+                  ))}
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHeader>
+              <TableBody>
+                {list.slice(0, 5).map((r, i) => (
+                  <TableRow key={i}>
+                    {headers.map((k) => (
+                      <TableCell key={k} className="max-w-60 truncate">
+                        {String(r[k] ?? "")}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </>
       )}
+    </section>
+  );
+}
+
+function ExportActions({ title, name, rows }: { title: string; name: string; rows: ExportRow[] }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b pb-4">
+      <h3 className="mr-auto">{title}</h3>
+      <Button
+        variant="outline"
+        onClick={() => download(rowsToCsv(rows), "text/csv;charset=utf-8", name + ".csv")}
+      >
+        <Download />
+        CSV
+      </Button>
+      <Button
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            download(
+              (await rowsToXlsx(rows)) as BlobPart,
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              name + ".xlsx",
+            );
+          } catch {
+            toast.error("Export Excel indisponible. Réessaie ou télécharge le CSV.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <FileSpreadsheet />
+        XLSX
+      </Button>
     </div>
   );
 }

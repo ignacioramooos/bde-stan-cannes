@@ -1,3 +1,4 @@
+import { cannesDay } from "./cannes";
 export interface CountdownParts {
   totalMs: number;
   days: number;
@@ -30,12 +31,14 @@ export const AFTERCLASS_BAL_MASQUE_META = {
     {
       step: "2",
       title: "Validation du paiement",
-      detail: "Dès réception du règlement par le BDE, ton billet passe automatiquement en statut Payé.",
+      detail:
+        "Dès réception du règlement par le BDE, ton billet passe automatiquement en statut Payé.",
     },
     {
       step: "3",
       title: "QR personnel à l'entrée",
-      detail: "Ouvre « Mes billets » sur ton téléphone : le QR code fonctionne même sans réseau dans la file.",
+      detail:
+        "Ouvre « Mes billets » sur ton téléphone : le QR code fonctionne même sans réseau dans la file.",
     },
   ],
 } as const;
@@ -54,67 +57,43 @@ export function computeCountdown(targetIso: string, nowMs = Date.now()): Countdo
   return { totalMs: diff, days, hours, minutes, seconds, isLive: false };
 }
 
-function toIcsUtc(iso: string): string {
-  return new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-}
-
 export function afterclassEndsAt(event: {
   id?: string | null;
   title?: string | null;
   starts_at?: string | null;
 }): string | undefined {
-  if (event.id === AFTERCLASS_BAL_MASQUE_EVENT_ID) {
-    return AFTERCLASS_BAL_MASQUE_META.defaultEndsAt;
-  }
+  const { defaultEndsAt } = AFTERCLASS_BAL_MASQUE_META;
+  const start = Date.parse(event.starts_at ?? "");
   if (
-    event.title &&
-    /bal\s*masqu/i.test(event.title) &&
-    event.starts_at &&
-    new Date(event.starts_at).toISOString().startsWith("2026-12-17")
-  ) {
-    return AFTERCLASS_BAL_MASQUE_META.defaultEndsAt;
-  }
-  return undefined;
+    !Number.isFinite(start) ||
+    cannesDay(start) !== "2026-12-17" ||
+    start >= Date.parse(defaultEndsAt)
+  )
+    return undefined;
+  return event.id === AFTERCLASS_BAL_MASQUE_EVENT_ID || /bal\s*masqu/i.test(event.title ?? "")
+    ? defaultEndsAt
+    : undefined;
 }
 
-export function downloadAfterclassIcs(opts?: {
+export async function downloadAfterclassIcs(opts?: {
   title?: string;
   startsAt?: string;
   endsAt?: string;
   location?: string;
   description?: string;
 }) {
-  const startsAt = opts?.startsAt ?? AFTERCLASS_BAL_MASQUE_META.defaultStartsAt;
-  const startDate = new Date(startsAt);
-  const endsAt = opts?.endsAt ?? new Date(startDate.getTime() + 250 * 60 * 1000).toISOString();
-  const title = opts?.title ?? AFTERCLASS_BAL_MASQUE_META.title;
-  const location = opts?.location ?? AFTERCLASS_BAL_MASQUE_META.defaultLocation;
-  const description =
-    opts?.description ??
-    "After-Class de fin de semestre du BDE Stanislas Cannes — Thème : Bal Masqué. Présente ton billet QR depuis bdestancannes.fr/billets.";
-
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//BDE Stanislas Cannes//After-Class Bal Masque//FR",
-    "CALSCALE:GREGORIAN",
-    "BEGIN:VEVENT",
-    `UID:${AFTERCLASS_BAL_MASQUE_META.slug}@bdestancannes.fr`,
-    `DTSTAMP:${toIcsUtc(new Date().toISOString())}`,
-    `DTSTART:${toIcsUtc(startsAt)}`,
-    `DTEND:${toIcsUtc(endsAt)}`,
-    `SUMMARY:${title.replace(/[,;\\]/g, " ")}`,
-    `LOCATION:${location.replace(/[,;\\]/g, " ")}`,
-    `DESCRIPTION:${description.replace(/\r?\n/g, " ").replace(/[,;\\]/g, " ")}`,
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ];
-
-  const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "afterclass-bal-masque-17-decembre.ics";
-  a.click();
-  URL.revokeObjectURL(url);
+  const { downloadCalendar } = await import("./calendar");
+  const meta = AFTERCLASS_BAL_MASQUE_META;
+  const start = opts?.startsAt ?? meta.defaultStartsAt;
+  const id = AFTERCLASS_BAL_MASQUE_EVENT_ID;
+  downloadCalendar([
+    {
+      id,
+      title: opts?.title ?? meta.title,
+      start,
+      end: opts?.endsAt ?? afterclassEndsAt({ id, starts_at: start }),
+      location: opts?.location ?? meta.defaultLocation,
+      description: opts?.description ?? meta.subtitle,
+    },
+  ]);
 }

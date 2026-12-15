@@ -1,3 +1,4 @@
+import { classLabel } from "@/lib/afterclass-flow";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { MessageSquare, Plus, ShieldAlert, Trash2 } from "lucide-react";
@@ -5,7 +6,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -27,7 +35,9 @@ function PostItem({
   return (
     <article className="flex gap-4 py-5">
       <Avatar>
-        <AvatarFallback className={post.anonymous ? "bg-muted text-foreground" : "bg-primary/10 text-primary"}>
+        <AvatarFallback
+          className={post.anonymous ? "bg-muted text-foreground" : "bg-primary/10 text-primary"}
+        >
           {post.anonymous ? "?" : post.author.slice(0, 1)}
         </AvatarFallback>
       </Avatar>
@@ -35,11 +45,11 @@ function PostItem({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <strong className="text-sm text-foreground">
-              {post.anonymous ? "Élève anonyme" : `${post.author} · ${post.track}`}
+              {post.anonymous ? "Élève anonyme" : `${post.author} · ${classLabel(post.track)}`}
             </strong>
             {post.anonymous && isAdmin && post.realAuthor ? (
               <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                Modération BDE : {post.realAuthor} ({post.track})
+                Modération BDE : {post.realAuthor} ({classLabel(post.track)})
               </span>
             ) : null}
             <span className="text-xs text-muted-foreground">{post.createdAt}</span>
@@ -56,12 +66,17 @@ function PostItem({
             </Button>
           ) : null}
         </div>
-        <p className="mt-2 text-sm leading-relaxed text-foreground/90 whitespace-pre-wrap">{post.content}</p>
-        <div className="mt-3 flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <MessageSquare className="size-3.5" /> {post.comments} commentaire{post.comments > 1 ? "s" : ""}
-          </span>
-        </div>
+        <p className="mt-2 text-sm leading-relaxed text-foreground/90 whitespace-pre-wrap">
+          {post.content}
+        </p>
+        {post.comments > 0 && (
+          <div className="mt-3 flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <MessageSquare className="size-3.5" /> {post.comments} commentaire
+              {post.comments > 1 ? "s" : ""}
+            </span>
+          </div>
+        )}
       </div>
     </article>
   );
@@ -78,7 +93,7 @@ function CreatePostDialog({ defaultAnonymous = false }: { defaultAnonymous?: boo
   if (access !== "approved") {
     return (
       <Button asChild className="rounded-xl">
-        <Link to="/connexion">
+        <Link to="/connexion" search={{ redirect: "/forum" }}>
           <Plus className="size-4" /> Se connecter pour publier
         </Link>
       </Button>
@@ -92,11 +107,11 @@ function CreatePostDialog({ defaultAnonymous = false }: { defaultAnonymous?: boo
     try {
       if (supabase && session?.user.id) {
         const authorName = profile
-          ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || profile.email
+          ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || "Élève"
           : "Élève";
         const trackName = profile?.class_track ?? "Stan";
 
-        const { error } = await (supabase as any).from("forum_posts").insert({
+        const { error } = await supabase.from("forum_posts").insert({
           author: authorName,
           track: trackName,
           content: content.trim(),
@@ -107,12 +122,12 @@ function CreatePostDialog({ defaultAnonymous = false }: { defaultAnonymous?: boo
         toast.success(anonymous ? "Message anonyme publié." : "Message publié.");
         qc.invalidateQueries({ queryKey: ["forum_posts"] });
       } else {
-        toast.info("Message simulé (configure Supabase pour persister en ligne).");
+        throw new Error("Reconnecte-toi pour réessayer.");
       }
       setContent("");
       setOpen(false);
-    } catch (err: any) {
-      toast.error("Impossible de publier : " + err.message);
+    } catch {
+      toast.error("Impossible de publier. Réessaie dans un instant.");
     } finally {
       setLoading(false);
     }
@@ -144,7 +159,9 @@ function CreatePostDialog({ defaultAnonymous = false }: { defaultAnonymous?: boo
           </div>
           <div className="flex items-center justify-between rounded-xl border border-border/80 bg-muted/30 p-3">
             <div className="space-y-0.5">
-              <Label htmlFor="anon-toggle" className="text-sm font-medium">Mode anonyme</Label>
+              <Label htmlFor="anon-toggle" className="text-sm font-medium">
+                Mode anonyme
+              </Label>
               <p className="text-xs text-muted-foreground">
                 Ton nom sera masqué aux élèves, mais visible par les modérateurs du BDE.
               </p>
@@ -152,7 +169,9 @@ function CreatePostDialog({ defaultAnonymous = false }: { defaultAnonymous?: boo
             <Switch id="anon-toggle" checked={anonymous} onCheckedChange={setAnonymous} />
           </div>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Annuler</Button>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              Annuler
+            </Button>
             <Button type="submit" disabled={loading || !content.trim()}>
               {loading ? "Publication…" : "Publier"}
             </Button>
@@ -177,7 +196,8 @@ export function AnonymousFeed({
       <div className="sticky top-14 z-10 flex items-start gap-3 border-b border-border bg-muted/60 p-4 text-sm">
         <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-500" />
         <span>
-          Ce forum est anonyme pour les élèves. En cas de propos déplacés, le BDE dispose des droits de modération.
+          Les autres élèves ne voient ni ton nom ni ta classe. Le BDE peut les consulter pour
+          modérer les messages.
         </span>
       </div>
       <div className="divide-y divide-border px-5">
@@ -196,17 +216,27 @@ export function AnonymousFeed({
 }
 
 export function ForumLayout() {
-  const { data = [] } = useForumPosts();
   const { isAdmin } = useAuth();
+  const { data = [], isLoading, isError, refetch } = useForumPosts(isAdmin);
   const qc = useQueryClient();
   const [tab, setTab] = useState("classique");
+  if (isLoading) return <p>Chargement des messages…</p>;
+  if (isError)
+    return (
+      <p>
+        Messages indisponibles.{" "}
+        <button className="underline" onClick={() => void refetch()}>
+          Réessayer
+        </button>
+      </p>
+    );
   const classicPosts = data.filter((p) => !p.anonymous);
   const anonymousPosts = data.filter((p) => p.anonymous);
 
   const handleDelete = async (id: string) => {
     if (!confirm("Supprimer ce message ?")) return;
     if (supabase) {
-      const { error } = await (supabase as any).from("forum_posts").delete().eq("id", id);
+      const { error } = await supabase.from("forum_posts").delete().eq("id", id);
       if (error) {
         toast.error("Erreur de suppression : " + error.message);
         return;
@@ -221,10 +251,10 @@ export function ForumLayout() {
       <Tabs value={tab} onValueChange={setTab}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <TabsList>
-            <TabsTrigger value="classique">Forum Classique ({classicPosts.length})</TabsTrigger>
-            <TabsTrigger value="anonyme">Forum Anonyme ({anonymousPosts.length})</TabsTrigger>
+            <TabsTrigger value="classique">Public ({classicPosts.length})</TabsTrigger>
+            <TabsTrigger value="anonyme">Anonyme ({anonymousPosts.length})</TabsTrigger>
           </TabsList>
-          <CreatePostDialog defaultAnonymous={tab === "anonyme"} />
+          <CreatePostDialog key={tab} defaultAnonymous={tab === "anonyme"} />
         </div>
         <TabsContent value="classique" className="mt-6">
           {classicPosts.length ? (

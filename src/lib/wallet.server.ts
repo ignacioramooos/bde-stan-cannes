@@ -16,13 +16,10 @@ export type WalletTicket = {
 
 const env = (k: string) => process.env[k]?.trim() || "";
 
-/** Google Wallet needs its issuer id plus the service account that signs the save link. */
-export function walletAvailability() {
-  return { google: !!(env("GOOGLE_WALLET_SERVICE_ACCOUNT") && env("GOOGLE_WALLET_ISSUER_ID")) };
-}
+export { walletAvailability } from "./wallet-config.server";
 
 export async function loadWalletTicket(token: string): Promise<WalletTicket | null> {
-  const { data, error } = await (supabase as any).rpc("public_ticket_by_token", { _token: token });
+  const { data, error } = await supabase.rpc("public_ticket_by_token", { _token: token });
   if (error) {
     console.error("wallet ticket lookup failed", error);
     return null;
@@ -34,12 +31,19 @@ export async function loadWalletTicket(token: string): Promise<WalletTicket | nu
 
 /* ---------------- Google Wallet ---------------- */
 
-const b64url = (s: string) => forge.util.encode64(s).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+const b64url = (s: string) =>
+  forge.util.encode64(s).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 
 export function buildGoogleSaveUrl(t: WalletTicket, origin: string): string {
-  const sa = JSON.parse(env("GOOGLE_WALLET_SERVICE_ACCOUNT")) as { client_email: string; private_key: string };
+  const sa = JSON.parse(env("GOOGLE_WALLET_SERVICE_ACCOUNT")) as {
+    client_email: string;
+    private_key: string;
+  };
   const issuer = env("GOOGLE_WALLET_ISSUER_ID");
-  const slug = t.event_title.normalize("NFD").replace(/[^\w]+/g, "_").slice(0, 60);
+  const slug = t.event_title
+    .normalize("NFD")
+    .replace(/[^\w]+/g, "_")
+    .slice(0, 60);
   const classId = `${issuer}.bde_${slug}`;
   const payload = {
     iss: sa.client_email,
@@ -47,29 +51,44 @@ export function buildGoogleSaveUrl(t: WalletTicket, origin: string): string {
     typ: "savetowallet",
     origins: [origin],
     payload: {
-      eventTicketClasses: [{
-        id: classId,
-        issuerName: "BDE Stanislas Cannes",
-        eventName: { defaultValue: { language: "fr", value: t.event_title } },
-        venue: t.event_location ? { name: { defaultValue: { language: "fr", value: t.event_location } }, address: { defaultValue: { language: "fr", value: t.event_location } } } : undefined,
-        dateTime: { start: t.event_starts_at },
-        reviewStatus: "UNDER_REVIEW",
-        hexBackgroundColor: "#1c2533",
-      }],
-      eventTicketObjects: [{
-        id: `${issuer}.${t.ticket_id.replace(/-/g, "")}`,
-        classId,
-        state: "ACTIVE",
-        ticketHolderName: t.holder_name || undefined,
-        ticketType: { defaultValue: { language: "fr", value: t.tier_name } },
-        barcode: { type: "QR_CODE", value: t.token, alternateText: t.ticket_id.slice(0, 8).toUpperCase() },
-      }],
+      eventTicketClasses: [
+        {
+          id: classId,
+          issuerName: "BDE Stanislas Cannes",
+          eventName: { defaultValue: { language: "fr", value: t.event_title } },
+          venue: t.event_location
+            ? {
+                name: { defaultValue: { language: "fr", value: t.event_location } },
+                address: { defaultValue: { language: "fr", value: t.event_location } },
+              }
+            : undefined,
+          dateTime: { start: t.event_starts_at },
+          reviewStatus: "UNDER_REVIEW",
+          hexBackgroundColor: "#1c2533",
+        },
+      ],
+      eventTicketObjects: [
+        {
+          id: `${issuer}.${t.ticket_id.replace(/-/g, "")}`,
+          classId,
+          state: "ACTIVE",
+          ticketHolderName: t.holder_name || undefined,
+          ticketType: { defaultValue: { language: "fr", value: t.tier_name } },
+          barcode: {
+            type: "QR_CODE",
+            value: t.token,
+            alternateText: t.ticket_id.slice(0, 8).toUpperCase(),
+          },
+        },
+      ],
     },
   };
   const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const body = b64url(forge.util.encodeUtf8(JSON.stringify(payload)));
   const md = forge.md.sha256.create();
   md.update(`${head}.${body}`);
-  const sig = b64url((forge.pki.privateKeyFromPem(sa.private_key) as forge.pki.rsa.PrivateKey).sign(md));
+  const sig = b64url(
+    (forge.pki.privateKeyFromPem(sa.private_key) as forge.pki.rsa.PrivateKey).sign(md),
+  );
   return `https://pay.google.com/gp/v/save/${head}.${body}.${sig}`;
 }

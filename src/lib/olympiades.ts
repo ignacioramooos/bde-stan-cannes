@@ -2,12 +2,7 @@ import { supabase } from "@/lib/supabase";
 
 export type Filiere2ACode = "BL2" | "MP" | "PSI" | "ECG2";
 
-export type OlympiadesSportCode =
-  | "volleyball"
-  | "football"
-  | "basketball"
-  | "corde"
-  | "pingpong";
+export type OlympiadesSportCode = "volleyball" | "football" | "basketball" | "corde" | "pingpong";
 
 export type MatchStatus = "upcoming" | "live" | "completed";
 
@@ -131,7 +126,7 @@ export interface VolunteerRoleRow {
   provisional?: boolean;
 }
 
-export interface VolunteerSubmission {
+export type VolunteerSubmission = {
   id?: string;
   createdAt: string;
   firstName: string;
@@ -142,9 +137,9 @@ export interface VolunteerSubmission {
   choice2: string;
   shift: string;
   notes: string;
-}
+};
 
-export interface CaptainSubmission {
+export type CaptainSubmission = {
   id?: string;
   createdAt: string;
   filiere: Filiere2ACode;
@@ -156,19 +151,22 @@ export interface CaptainSubmission {
   pingRef: string;
   relaisRunners: string;
   cordeSquad: string;
-}
+};
 
 export const OLYMPIADES_EVENT_META = {
   title: "Olympiades 2e Année",
   dateLabel: "Samedi 21 novembre 2026",
   hoursLabel: "13h30 – 19h00 (Fin impérative à 19h00)",
-  venueLabel: "Complexe Sportif Stanislas (Piste, terrain Basket, 2 terrains Foot 5v5, 2 terrains Volley 5v5, Tir à la corde)",
-  arrivalRule: "13h30 – 13h45 : Accueil, brief et échauffement · Relais à 13h45 (Arbitre et chrono : tout le BDE)",
+  venueLabel:
+    "Complexe Sportif Stanislas (Piste, terrain Basket, 2 terrains Foot 5v5, 2 terrains Volley 5v5, Tir à la corde)",
+  arrivalRule:
+    "13h30 – 13h45 : Accueil, brief et échauffement · Relais à 13h45 (Arbitre et chrono : tout le BDE)",
   genderRule:
     "Sports co : si une équipe fait jouer une fille, l'équipe adverse doit aussi en faire jouer une · Relais : 2F + 2G (fille, garçon, fille, garçon) · Tir à la corde : duel des filles d'abord, puis duel des garçons",
   pointsRule:
     "Poules (Basket, Foot, Volley) : 3 / 1 / 0 pts · Finales : +3 pts bonus · Relais : 6 / 4 / 3 / 2 · Tir à la corde : 1 pt / duel gagné",
-  closingNote: "18h15 – 18h35 : Comptage des points (Responsables des scores : Rwann, George) · 18h35 – 19h00 : Remise des prix (fin impérative à 19h00)",
+  closingNote:
+    "18h15 – 18h35 : Comptage des points (Responsables des scores : Rwann, George) · 18h35 – 19h00 : Remise des prix (fin impérative à 19h00)",
 } as const;
 
 export const FILIERES_2A: Filiere2ATeam[] = [
@@ -286,7 +284,8 @@ export const OLYMPIADES_SCHEDULE: ScheduleRow[] = [
   {
     time: "14h00 – 15h30",
     event: "Basket",
-    format: "6 matchs de poule (terrain au choix, 4 min × 2 + 1 min de pause), finale à 15h30 (+3 bonus)",
+    format:
+      "6 matchs de poule (terrain au choix, 4 min × 2 + 1 min de pause), finale à 15h30 (+3 bonus)",
   },
   {
     time: "15h45 – 16h45",
@@ -321,7 +320,11 @@ export const OLYMPIADES_BAREME: BaremeRow[] = [
   { event: "Volley", points: "Victoire 3, nul 1, défaite 0", maxPoints: 9 },
   { event: "Relais", points: "6, 4, 3, 2 du 1er au 4e", maxPoints: 6 },
   { event: "Tir à la corde", points: "1 point par duel gagné", maxPoints: 6 },
-  { event: "Finales de basket, foot et volley", points: "3 points bonus pour le vainqueur de chaque finale", maxPoints: 9 },
+  {
+    event: "Finales de basket, foot et volley",
+    points: "3 points bonus pour le vainqueur de chaque finale",
+    maxPoints: 9,
+  },
 ];
 
 export const OLYMPIADES_COMMON_RULES = [
@@ -348,7 +351,11 @@ export const OLYMPIADES_VOLUNTEER_ROLES: VolunteerRoleRow[] = [
   { role: "Arbitres de foot", count: 2, when: "15h45 – 16h45" },
   { role: "Arbitres de volley", count: 2, when: "16h45 – 17h45" },
   { role: "Juge du tir à la corde", count: 1, when: "17h45 – 18h15" },
-  { role: "Maître du temps", count: 1, when: "Toute la journée, lance et arrête les matchs au sifflet" },
+  {
+    role: "Maître du temps",
+    count: 1,
+    when: "Toute la journée, lance et arrête les matchs au sifflet",
+  },
   { role: "Responsables des scores", count: 2, when: "Toute la journée (Rwann, George)" },
 ];
 
@@ -363,30 +370,156 @@ type MatchSpec = {
 };
 
 const BASKET_SPECS: MatchSpec[] = [
-  { id: "BK-01", slot: "14h00", court: "Terrain au choix", round: "Poule · Match 1", teamA: "BL2", teamB: "MP" },
-  { id: "BK-02", slot: "14h15", court: "Terrain au choix", round: "Poule · Match 2", teamA: "PSI", teamB: "ECG2" },
-  { id: "BK-03", slot: "14h30", court: "Terrain au choix", round: "Poule · Match 3", teamA: "BL2", teamB: "PSI" },
-  { id: "BK-04", slot: "14h45", court: "Terrain au choix", round: "Poule · Match 4", teamA: "MP", teamB: "ECG2" },
-  { id: "BK-05", slot: "15h00", court: "Terrain au choix", round: "Poule · Match 5", teamA: "BL2", teamB: "ECG2" },
-  { id: "BK-06", slot: "15h15", court: "Terrain au choix", round: "Poule · Match 6", teamA: "MP", teamB: "PSI" },
+  {
+    id: "BK-01",
+    slot: "14h00",
+    court: "Terrain au choix",
+    round: "Poule · Match 1",
+    teamA: "BL2",
+    teamB: "MP",
+  },
+  {
+    id: "BK-02",
+    slot: "14h15",
+    court: "Terrain au choix",
+    round: "Poule · Match 2",
+    teamA: "PSI",
+    teamB: "ECG2",
+  },
+  {
+    id: "BK-03",
+    slot: "14h30",
+    court: "Terrain au choix",
+    round: "Poule · Match 3",
+    teamA: "BL2",
+    teamB: "PSI",
+  },
+  {
+    id: "BK-04",
+    slot: "14h45",
+    court: "Terrain au choix",
+    round: "Poule · Match 4",
+    teamA: "MP",
+    teamB: "ECG2",
+  },
+  {
+    id: "BK-05",
+    slot: "15h00",
+    court: "Terrain au choix",
+    round: "Poule · Match 5",
+    teamA: "BL2",
+    teamB: "ECG2",
+  },
+  {
+    id: "BK-06",
+    slot: "15h15",
+    court: "Terrain au choix",
+    round: "Poule · Match 6",
+    teamA: "MP",
+    teamB: "PSI",
+  },
 ];
 
 const FOOT_SPECS: MatchSpec[] = [
-  { id: "FT-01", slot: "15h45", court: "Terrain 1", round: "Poule · Tour 1", teamA: "BL2", teamB: "ECG2" },
-  { id: "FT-02", slot: "15h45", court: "Terrain 2", round: "Poule · Tour 1", teamA: "MP", teamB: "PSI" },
-  { id: "FT-03", slot: "16h00", court: "Terrain 1", round: "Poule · Tour 2", teamA: "BL2", teamB: "MP" },
-  { id: "FT-04", slot: "16h00", court: "Terrain 2", round: "Poule · Tour 2", teamA: "PSI", teamB: "ECG2" },
-  { id: "FT-05", slot: "16h15", court: "Terrain 1", round: "Poule · Tour 3", teamA: "BL2", teamB: "PSI" },
-  { id: "FT-06", slot: "16h15", court: "Terrain 2", round: "Poule · Tour 3", teamA: "MP", teamB: "ECG2" },
+  {
+    id: "FT-01",
+    slot: "15h45",
+    court: "Terrain 1",
+    round: "Poule · Tour 1",
+    teamA: "BL2",
+    teamB: "ECG2",
+  },
+  {
+    id: "FT-02",
+    slot: "15h45",
+    court: "Terrain 2",
+    round: "Poule · Tour 1",
+    teamA: "MP",
+    teamB: "PSI",
+  },
+  {
+    id: "FT-03",
+    slot: "16h00",
+    court: "Terrain 1",
+    round: "Poule · Tour 2",
+    teamA: "BL2",
+    teamB: "MP",
+  },
+  {
+    id: "FT-04",
+    slot: "16h00",
+    court: "Terrain 2",
+    round: "Poule · Tour 2",
+    teamA: "PSI",
+    teamB: "ECG2",
+  },
+  {
+    id: "FT-05",
+    slot: "16h15",
+    court: "Terrain 1",
+    round: "Poule · Tour 3",
+    teamA: "BL2",
+    teamB: "PSI",
+  },
+  {
+    id: "FT-06",
+    slot: "16h15",
+    court: "Terrain 2",
+    round: "Poule · Tour 3",
+    teamA: "MP",
+    teamB: "ECG2",
+  },
 ];
 
 const VOLLEY_SPECS: MatchSpec[] = [
-  { id: "VB-01", slot: "16h45", court: "Terrain 1", round: "Poule · Tour 1", teamA: "BL2", teamB: "ECG2" },
-  { id: "VB-02", slot: "16h45", court: "Terrain 2", round: "Poule · Tour 1", teamA: "MP", teamB: "PSI" },
-  { id: "VB-03", slot: "17h00", court: "Terrain 1", round: "Poule · Tour 2", teamA: "BL2", teamB: "MP" },
-  { id: "VB-04", slot: "17h00", court: "Terrain 2", round: "Poule · Tour 2", teamA: "PSI", teamB: "ECG2" },
-  { id: "VB-05", slot: "17h15", court: "Terrain 1", round: "Poule · Tour 3", teamA: "BL2", teamB: "PSI" },
-  { id: "VB-06", slot: "17h15", court: "Terrain 2", round: "Poule · Tour 3", teamA: "MP", teamB: "ECG2" },
+  {
+    id: "VB-01",
+    slot: "16h45",
+    court: "Terrain 1",
+    round: "Poule · Tour 1",
+    teamA: "BL2",
+    teamB: "ECG2",
+  },
+  {
+    id: "VB-02",
+    slot: "16h45",
+    court: "Terrain 2",
+    round: "Poule · Tour 1",
+    teamA: "MP",
+    teamB: "PSI",
+  },
+  {
+    id: "VB-03",
+    slot: "17h00",
+    court: "Terrain 1",
+    round: "Poule · Tour 2",
+    teamA: "BL2",
+    teamB: "MP",
+  },
+  {
+    id: "VB-04",
+    slot: "17h00",
+    court: "Terrain 2",
+    round: "Poule · Tour 2",
+    teamA: "PSI",
+    teamB: "ECG2",
+  },
+  {
+    id: "VB-05",
+    slot: "17h15",
+    court: "Terrain 1",
+    round: "Poule · Tour 3",
+    teamA: "BL2",
+    teamB: "PSI",
+  },
+  {
+    id: "VB-06",
+    slot: "17h15",
+    court: "Terrain 2",
+    round: "Poule · Tour 3",
+    teamA: "MP",
+    teamB: "ECG2",
+  },
 ];
 
 const CORDE_AFFICHES: { teamA: Filiere2ACode; teamB: Filiere2ACode }[] = [
@@ -592,8 +725,7 @@ export function computePoolStandings(
 
   const rows = Array.from(rowsMap.values()).map((r) => {
     const diff = r.pointsFor - r.pointsAgainst;
-    const poolPoints =
-      sport === "corde" ? r.won * 1 : r.won * 3 + r.drawn * 1;
+    const poolPoints = sport === "corde" ? r.won * 1 : r.won * 3 + r.drawn * 1;
     return {
       ...r,
       diff,
@@ -667,9 +799,7 @@ export function deriveFinalesBonusPoints(
   return result;
 }
 
-export function computeGeneralStandings(
-  state: OlympiadesLiveState,
-): GeneralStandingRow[] {
+export function computeGeneralStandings(state: OlympiadesLiveState): GeneralStandingRow[] {
   const autoFoot = deriveSportPlacementPoints(state.matches, "football");
   const autoVolley = deriveSportPlacementPoints(state.matches, "volleyball");
   const autoBasket = deriveSportPlacementPoints(state.matches, "basketball");
@@ -707,8 +837,7 @@ export function computeGeneralStandings(
       : manual.basketball;
 
     const relaisPts = Number(track.relais) || 0;
-    const cordePts =
-      Number(track.corde) > 0 ? Number(track.corde) : autoCorde[code];
+    const cordePts = Number(track.corde) > 0 ? Number(track.corde) : autoCorde[code];
     const finalesPts = state.autoComputeFromPools ? autoFinales[code] : 0;
     const kopPts = Number(track.kop) || 0;
     const pingpongPts = Number(manual.pingpong) || 0;
@@ -798,7 +927,7 @@ export async function fetchOlympiadesState(): Promise<OlympiadesLiveState> {
   const localState = readLocalOlympiadesState();
 
   try {
-    const { data, error } = await (supabase as any)
+    const { data, error } = await supabase
       .from("resources")
       .select("url, created_at")
       .eq("subject", INTERNAL_RESOURCE_STATE_SUBJECT)
@@ -819,8 +948,7 @@ export async function fetchOlympiadesState(): Promise<OlympiadesLiveState> {
       ) {
         if (
           !localState ||
-          new Date(remoteState.updatedAt).getTime() >=
-            new Date(localState.updatedAt).getTime()
+          new Date(remoteState.updatedAt).getTime() >= new Date(localState.updatedAt).getTime()
         ) {
           writeLocalOlympiadesState(remoteState);
           return remoteState;
@@ -849,10 +977,9 @@ export async function saveOlympiadesState(
 
   try {
     const encoded =
-      "data:application/json;charset=utf-8," +
-      encodeURIComponent(JSON.stringify(nextState));
+      "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(nextState));
 
-    await (supabase as any).from("resources").insert({
+    await supabase.from("resources").insert({
       name: "Olympiades 2A Live State",
       uploaded_by: updatedBy,
       track: "Inter-filieres",
@@ -896,10 +1023,10 @@ export async function submitOlympiadesForm(
 
   // Send to form_submissions (public insert policy). Errors are surfaced so the
   // user never sees a fake success.
-  const { error } = await (supabase as any).from("form_submissions").insert({
+  const { error } = await supabase.from("form_submissions").insert({
     form_id: formId,
     user_id: userId ?? null,
-    answers: payload,
+    answers: payload as import("./database.types").Json,
   });
   if (error) {
     console.error("form_submissions insert failed:", error.message);
@@ -926,7 +1053,7 @@ export async function fetchOlympiadesSubmissions(): Promise<{
   }
 
   try {
-    const { data, error } = await (supabase as any)
+    const { data, error } = await supabase
       .from("form_submissions")
       .select("id, form_id, answers, created_at")
       .in("form_id", ["olympiades-2a-benevoles", "olympiades-2a-capitaines"])
@@ -937,17 +1064,20 @@ export async function fetchOlympiadesSubmissions(): Promise<{
       const remoteCaptains: CaptainSubmission[] = [];
 
       for (const row of data) {
+        if (!row.answers || typeof row.answers !== "object" || Array.isArray(row.answers)) continue;
         if (row.form_id === "olympiades-2a-benevoles" && row.answers) {
+          const answers = row.answers as VolunteerSubmission;
           remoteVolunteers.push({
-            ...row.answers,
+            ...answers,
             id: row.id,
-            createdAt: row.answers.createdAt ?? row.created_at,
+            createdAt: answers.createdAt ?? row.created_at,
           });
         } else if (row.form_id === "olympiades-2a-capitaines" && row.answers) {
+          const answers = row.answers as CaptainSubmission;
           remoteCaptains.push({
-            ...row.answers,
+            ...answers,
             id: row.id,
-            createdAt: row.answers.createdAt ?? row.created_at,
+            createdAt: answers.createdAt ?? row.created_at,
           });
         }
       }

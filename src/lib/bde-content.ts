@@ -1,16 +1,7 @@
 import { BdeLogoVariant } from "@/components/bde/BdeLogo";
 
 export type StudyTrack =
-  | "MPSI"
-  | "PCSI"
-  | "MP"
-  | "PSI"
-  | "ECG 1"
-  | "ECG 2"
-  | "BL 1"
-  | "BL 2"
-  | "BTS 1"
-  | "BTS 2";
+  "MPSI" | "PCSI" | "MP" | "PSI" | "ECG 1" | "ECG 2" | "BL 1" | "BL 2" | "BTS 1" | "BTS 2";
 
 export interface FeaturedEvent {
   badge: string;
@@ -102,17 +93,20 @@ export const featuredEvent: FeaturedEvent = {
   dateLabel: "Samedi 21 novembre 2026",
   hoursLabel: "13h30 – 19h00 (Fin impérative à 19h00)",
   venueName: "Complexe Sportif Stanislas Cannes",
-  venueAddress: "Piste, 2 terrains Volley, 2 terrains Basket (provisoire), 2 terrains Foot éclairés & Corde",
+  venueAddress:
+    "Piste, 2 terrains Volley, 2 terrains Basket (provisoire), 2 terrains Foot éclairés & Corde",
   pricing: [
     {
       label: "Accueil, brief & Relais",
       price: "13h30 / 13h50",
-      details: "Pointage des 5 filières (BTS, BL, MPSI, PCSI, ECG) et rappel des règles à 13h30, puis course de relais à 13h50.",
+      details:
+        "Pointage des 5 filières (BTS, BL, MPSI, PCSI, ECG) et rappel des règles à 13h30, puis course de relais à 13h50.",
     },
     {
       label: "Comptage & remise des prix",
       price: "18h20 – 19h00",
-      details: "Table de marque de 18h20 à 18h35, puis remise des prix de 18h35 à 19h00 (fin impérative à 19h00).",
+      details:
+        "Table de marque de 18h20 à 18h35, puis remise des prix de 18h35 à 19h00 (fin impérative à 19h00).",
     },
   ],
   includes: [
@@ -135,7 +129,8 @@ export const mandateCalendar: MandateCalendarEntry[] = [
     title: "After-Class #1 — Naya Club",
     category: "Soirée",
     status: "Terminé",
-    detail: "Thème Halloween & Jazz · Entrées 19h20–20h00 • Naya Club, 15 Rue des Frères Pradignac, Cannes",
+    detail:
+      "Thème Halloween & Jazz · Entrées 19h20–20h00 • Naya Club, 15 Rue des Frères Pradignac, Cannes",
   },
   {
     id: "cal-elegance",
@@ -159,7 +154,8 @@ export const mandateCalendar: MandateCalendarEntry[] = [
     title: "Olympiades 2e Année",
     category: "Sport",
     status: "À venir",
-    detail: "BTS, BL, MPSI, PCSI, ECG • Relais (13h50), Volley (14h00), Basket (15h15 provisoire), Foot (16h30), Tir à la corde (17h45) · 13h30 – 19h00",
+    detail:
+      "BTS, BL, MPSI, PCSI, ECG • Relais (13h50), Volley (14h00), Basket (15h15 provisoire), Foot (16h30), Tir à la corde (17h45) · 13h30 – 19h00",
   },
   {
     id: "cal-pulls",
@@ -225,8 +221,7 @@ export const serviceDirectory: ServiceEntry[] = [
     title: "Foro Agora — Maths Sup / Spé",
     category: "Académique",
     status: "Permanent",
-    summary:
-      "Cours, exercices corrigés, DM et programmes de colles pour MPSI, PCSI, MP et PSI.",
+    summary: "Cours, exercices corrigés, DM et programmes de colles pour MPSI, PCSI, MP et PSI.",
     ctaLabel: "Ouvrir Foro Agora",
     href: "https://foro-agora.pages.dev",
   },
@@ -245,8 +240,7 @@ export const serviceDirectory: ServiceEntry[] = [
     title: "Boutique — Pulls de Promo",
     category: "Vie étudiante",
     status: "En ligne",
-    summary:
-      "Précommande du sweat officiel Stanislas 2026–2027 par taille et coloris.",
+    summary: "Précommande du sweat officiel Stanislas 2026–2027 par taille et coloris.",
     ctaLabel: "Commander un sweat",
     href: "/boutique",
   },
@@ -255,8 +249,7 @@ export const serviceDirectory: ServiceEntry[] = [
     title: "Votes & Consultations",
     category: "Quotidien",
     status: "En ligne",
-    summary:
-      "Sondages officiels réservés aux étudiants vérifiés.",
+    summary: "Sondages officiels réservés aux étudiants vérifiés.",
     ctaLabel: "Voter",
     href: "/votes",
   },
@@ -379,8 +372,7 @@ export const openFeedback: FeedbackItem[] = [
     topic: "Salles d'étude",
     title: "Créneaux d'accès aux salles de travail en soirée",
     status: "En cours d'examen",
-    summary:
-      "Recensement des besoins par classe pour les révisions de concours et DS.",
+    summary: "Recensement des besoins par classe pour les révisions de concours et DS.",
     updatedAt: "Nov. 2026",
   },
   {
@@ -424,7 +416,6 @@ export const mandateActions: MandateAction[] = [
     pole: "Vie de campus",
     title: "Formulaires, boutique & baromètre bien-être",
     cadence: "Hebdomadaire",
-    description:
-      "Consultations rapides, suivi de la charge de travail et précommandes de promo.",
+    description: "Consultations rapides, suivi de la charge de travail et précommandes de promo.",
   },
 ];

@@ -1,5 +1,3 @@
-import * as XLSX from "xlsx";
-
 export interface MatchCandidate {
   id: string;
   label: string;
@@ -71,11 +69,7 @@ export function damerauLevenshtein(a: string, b: string): number {
   for (let i = 1; i <= la; i++) {
     for (let j = 1; j <= lb; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      let best = Math.min(
-        dp[i - 1]![j]! + 1,
-        dp[i]![j - 1]! + 1,
-        dp[i - 1]![j - 1]! + cost,
-      );
+      let best = Math.min(dp[i - 1]![j]! + 1, dp[i]![j - 1]! + 1, dp[i - 1]![j - 1]! + cost);
       if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
         best = Math.min(best, dp[i - 2]![j - 2]! + 1);
       }
@@ -100,7 +94,10 @@ export function parseAmountToCents(raw: unknown): number | null {
     return raw >= 0 ? Math.round(raw * 100) : null;
   }
   if (typeof raw !== "string") return null;
-  const cleaned = raw.replace(/[€$£\s\u00a0]/g, "").replace(",", ".").trim();
+  const cleaned = raw
+    .replace(/[€$£\s\u00a0]/g, "")
+    .replace(",", ".")
+    .trim();
   if (!cleaned || !/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
   return Math.round(Number(cleaned) * 100);
 }
@@ -151,7 +148,9 @@ function parseDelimitedText(text: string): Record<string, unknown>[] {
 
   const headers = looksLikeHeader
     ? firstCells.map((h, idx) => h || `col_${idx + 1}`)
-    : firstCells.map((_, idx) => (firstCells.length >= 2 && idx === 0 ? "prenom" : idx === 1 ? "nom" : `col_${idx + 1}`));
+    : firstCells.map((_, idx) =>
+        firstCells.length >= 2 && idx === 0 ? "prenom" : idx === 1 ? "nom" : `col_${idx + 1}`,
+      );
 
   const startIdx = looksLikeHeader ? 1 : 0;
   const rows: Record<string, unknown>[] = [];
@@ -167,7 +166,10 @@ function parseDelimitedText(text: string): Record<string, unknown>[] {
   return rows;
 }
 
-export async function parseSpreadsheetBuffer(buffer: ArrayBuffer, fileName = "import.csv"): Promise<ParsedCsvRow[]> {
+export async function parseSpreadsheetBuffer(
+  buffer: ArrayBuffer,
+  fileName = "import.csv",
+): Promise<ParsedCsvRow[]> {
   let rawObjects: Record<string, unknown>[] = [];
   const lowerName = fileName.toLowerCase();
 
@@ -178,9 +180,12 @@ export async function parseSpreadsheetBuffer(buffer: ArrayBuffer, fileName = "im
     }
     rawObjects = parseDelimitedText(decoded);
   } else {
+    const XLSX = await import("xlsx");
     const wb = XLSX.read(buffer, { type: "array", codepage: 65001 });
     for (const sheetName of wb.SheetNames) {
-      const sheetRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName]!, { defval: "" });
+      const sheetRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName]!, {
+        defval: "",
+      });
       rawObjects.push(...sheetRows);
     }
   }
@@ -213,7 +218,10 @@ export function extractRowsFromObjects(rawObjects: Record<string, unknown>[]): P
     for (const e of entries) {
       if (!e.val) continue;
 
-      if (!email && (/\b(mail|email|e mail|courriel)\b/.test(e.key) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.val))) {
+      if (
+        !email &&
+        (/\b(mail|email|e mail|courriel)\b/.test(e.key) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.val))
+      ) {
         if (e.val.includes("@")) {
           email = e.val.toLowerCase();
           continue;
@@ -249,14 +257,19 @@ export function extractRowsFromObjects(rawObjects: Record<string, unknown>[]): P
         continue;
       }
 
-      if (amountCents == null && /\b(montant|prix|price|amount|tarif|total|somme|paye)\b/.test(e.key)) {
+      if (
+        amountCents == null &&
+        /\b(montant|prix|price|amount|tarif|total|somme|paye)\b/.test(e.key)
+      ) {
         amountCents = parseAmountToCents(e.rawVal);
       }
     }
 
     // Fallback: single unnamed/custom column with a person's name
     if (!email && !firstName && !lastName && !fullName) {
-      const textValues = entries.map((e) => e.val).filter((v) => v.length >= 2 && /[A-Za-zÀ-ÿ]/.test(v));
+      const textValues = entries
+        .map((e) => e.val)
+        .filter((v) => v.length >= 2 && /[A-Za-zÀ-ÿ]/.test(v));
       if (textValues.length === 1) {
         fullName = textValues[0]!;
       } else if (textValues.length >= 2) {
@@ -268,7 +281,7 @@ export function extractRowsFromObjects(rawObjects: Record<string, unknown>[]): P
     if (!email && !firstName && !lastName && !fullName) return;
 
     const summaryParts = [
-      firstName && lastName ? `${firstName} ${lastName}` : fullName ?? firstName ?? lastName,
+      firstName && lastName ? `${firstName} ${lastName}` : (fullName ?? firstName ?? lastName),
       email ? `<${email}>` : null,
       classTrack ? `[${classTrack}]` : null,
     ].filter(Boolean);
@@ -383,7 +396,11 @@ export function matchRowsToCandidates(
           row,
           confidence: "ambiguous",
           matchedCandidateId: null,
-          candidates: emailHits.map((h) => ({ candidate: h.c, reason: "Même adresse email", distance: 0 })),
+          candidates: emailHits.map((h) => ({
+            candidate: h.c,
+            reason: "Même adresse email",
+            distance: 0,
+          })),
           note: "Plusieurs comptes partagent cet email — sélection manuelle requise",
         };
       }
@@ -398,7 +415,8 @@ export function matchRowsToCandidates(
           x.ln === singleToken ||
           x.fn === singleToken ||
           (singleToken.length >= 4 &&
-            (damerauLevenshtein(x.ln, singleToken) <= 1 || damerauLevenshtein(x.fn, singleToken) <= 1)),
+            (damerauLevenshtein(x.ln, singleToken) <= 1 ||
+              damerauLevenshtein(x.fn, singleToken) <= 1)),
       );
       if (partialHits.length > 0) {
         return {
@@ -477,7 +495,10 @@ export function matchRowsToCandidates(
       } else if (bestDist <= 2) {
         fuzzyHits.push({ c: item.c, dist: bestDist, reason: bestReason, clsMatch });
       } else if (hasHalfExact) {
-        surnameOrFirstOnlyCollisions.push({ c: item.c, reason: "Même nom de famille (prénom différent)" });
+        surnameOrFirstOnlyCollisions.push({
+          c: item.c,
+          reason: "Même nom de famille (prénom différent)",
+        });
       }
     }
 
@@ -499,7 +520,11 @@ export function matchRowsToCandidates(
           row,
           confidence: "exact",
           matchedCandidateId: byClass[0]!.c.id,
-          candidates: exactHits.map((h) => ({ candidate: h.c, reason: "Homonyme départagé par la classe", distance: 0 })),
+          candidates: exactHits.map((h) => ({
+            candidate: h.c,
+            reason: "Homonyme départagé par la classe",
+            distance: 0,
+          })),
           note: "Homonyme départagé par la classe",
         };
       }
@@ -507,7 +532,11 @@ export function matchRowsToCandidates(
         row,
         confidence: "ambiguous",
         matchedCandidateId: null,
-        candidates: exactHits.map((h) => ({ candidate: h.c, reason: "Homonyme exact", distance: 0 })),
+        candidates: exactHits.map((h) => ({
+          candidate: h.c,
+          reason: "Homonyme exact",
+          distance: 0,
+        })),
         note: "Homonymes détectés — choisis l'élève exact",
       };
     }
@@ -522,7 +551,11 @@ export function matchRowsToCandidates(
         matchedCandidateId: only.c.id,
         candidates: [
           { candidate: only.c, reason: only.reason, distance: only.dist },
-          ...surnameOrFirstOnlyCollisions.map((s) => ({ candidate: s.c, reason: s.reason, distance: 3 })),
+          ...surnameOrFirstOnlyCollisions.map((s) => ({
+            candidate: s.c,
+            reason: s.reason,
+            distance: 3,
+          })),
         ],
         note: `${only.reason} → vérifie le nom`,
       };

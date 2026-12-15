@@ -10,7 +10,12 @@ export const MIN_GROUP = 5;
 
 export interface PublicStats {
   generated_at: string;
-  members: { approved: number; pending: number; adherents: number; by_track: { track: string; count: number }[] };
+  members: {
+    approved: number;
+    pending: number;
+    adherents: number;
+    by_track: { track: string; count: number }[];
+  };
   polls: {
     id: string;
     title: string;
@@ -30,9 +35,18 @@ export interface PublicStats {
     scanned: number;
     tiers: { name: string; price_cents: number; quota: number | null; sold: number }[];
   }[];
-  shop: { orders: number; by_status: Record<string, number>; by_size: Record<string, number>; by_color: Record<string, number> };
+  shop: {
+    orders: number;
+    by_status: Record<string, number>;
+    by_size: Record<string, number>;
+    by_color: Record<string, number>;
+  };
   wellbeing: { week: string; avg: number | null; count: number }[];
-  resources: { total: number; by_track: Record<string, number>; by_subject: Record<string, number> };
+  resources: {
+    total: number;
+    by_track: Record<string, number>;
+    by_subject: Record<string, number>;
+  };
   forum: { total: number; anonymous: number; by_week: { week: string; count: number }[] };
 }
 
@@ -70,24 +84,42 @@ export function playedMatches(state: OlympiadesLiveState): OlympiadesMatch[] {
 /** Win / draw / loss record of each filière across every completed match. */
 export function teamRecords(state: OlympiadesLiveState, teams: Filiere2ACode[]): TeamRecord[] {
   const map = new Map<Filiere2ACode, TeamRecord>(
-    teams.map((t) => [t, { team: t, played: 0, won: 0, drawn: 0, lost: 0, scored: 0, conceded: 0 }]),
+    teams.map((t) => [
+      t,
+      { team: t, played: 0, won: 0, drawn: 0, lost: 0, scored: 0, conceded: 0 },
+    ]),
   );
   for (const m of playedMatches(state)) {
     const a = map.get(m.teamA);
     const b = map.get(m.teamB);
     if (!a || !b) continue;
-    a.played++; b.played++;
-    a.scored += m.scoreA; a.conceded += m.scoreB;
-    b.scored += m.scoreB; b.conceded += m.scoreA;
-    if (m.scoreA > m.scoreB) { a.won++; b.lost++; }
-    else if (m.scoreA < m.scoreB) { b.won++; a.lost++; }
-    else { a.drawn++; b.drawn++; }
+    a.played++;
+    b.played++;
+    a.scored += m.scoreA;
+    a.conceded += m.scoreB;
+    b.scored += m.scoreB;
+    b.conceded += m.scoreA;
+    if (m.scoreA > m.scoreB) {
+      a.won++;
+      b.lost++;
+    } else if (m.scoreA < m.scoreB) {
+      b.won++;
+      a.lost++;
+    } else {
+      a.drawn++;
+      b.drawn++;
+    }
   }
-  return [...map.values()].sort((x, y) => y.won - x.won || (y.scored - y.conceded) - (x.scored - x.conceded));
+  return [...map.values()].sort(
+    (x, y) => y.won - x.won || y.scored - y.conceded - (x.scored - x.conceded),
+  );
 }
 
 /** Largest score gap among completed matches, optionally for one sport. */
-export function biggestWin(state: OlympiadesLiveState, sport?: OlympiadesSportCode): OlympiadesMatch | null {
+export function biggestWin(
+  state: OlympiadesLiveState,
+  sport?: OlympiadesSportCode,
+): OlympiadesMatch | null {
   let best: OlympiadesMatch | null = null;
   for (const m of playedMatches(state)) {
     if (sport && m.sport !== sport) continue;

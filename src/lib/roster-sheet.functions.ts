@@ -11,7 +11,15 @@ let lastSheetSyncAt = 0;
 let inFlightSync: Promise<SheetSyncOutcome> | null = null;
 
 type SheetSyncOutcome =
-  | { ok: true; read: number; total: number; adherents: number; profilesMatched: number; relinked: number; skipped?: boolean }
+  | {
+      ok: true;
+      read: number;
+      total: number;
+      adherents: number;
+      profilesMatched: number;
+      relinked: number;
+      skipped?: boolean;
+    }
   | { ok: false; error: string };
 
 const supabaseUrl = () =>
@@ -29,10 +37,20 @@ const supabaseAnonKey = () =>
  * Pulls the latest Google Sheet into private.student_roster using the shared server secret,
  * deduplicating concurrent calls and honoring a TTL (or short 5s burst guard when force=true).
  */
-async function syncSheetWithServerSecret(opts: { force?: boolean; ttlMs?: number } = {}): Promise<SheetSyncOutcome> {
+async function syncSheetWithServerSecret(
+  opts: { force?: boolean; ttlMs?: number } = {},
+): Promise<SheetSyncOutcome> {
   const minWait = opts.force ? FORCE_MIN_INTERVAL_MS : (opts.ttlMs ?? AUTO_SYNC_TTL_MS);
   if (Date.now() - lastSheetSyncAt < minWait) {
-    return { ok: true, read: 0, total: 0, adherents: 0, profilesMatched: 0, relinked: 0, skipped: true };
+    return {
+      ok: true,
+      read: 0,
+      total: 0,
+      adherents: 0,
+      profilesMatched: 0,
+      relinked: 0,
+      skipped: true,
+    };
   }
   if (inFlightSync) return inFlightSync;
 
@@ -51,7 +69,12 @@ async function syncSheetWithServerSecret(opts: { force?: boolean; ttlMs?: number
     } as never);
     if (error) return { ok: false, error: error.message };
     lastSheetSyncAt = Date.now();
-    const r = result as { total: number; adherents: number; profiles_matched: number; relinked?: number };
+    const r = result as {
+      total: number;
+      adherents: number;
+      profiles_matched: number;
+      relinked?: number;
+    };
     return {
       ok: true,
       read: fetched.rows.length,
@@ -69,7 +92,7 @@ async function syncSheetWithServerSecret(opts: { force?: boolean; ttlMs?: number
 
 /** Admin-only: reads every class tab + Non-Stan of the BDE Sheet and applies it to the roster + matching profiles. */
 export const syncRosterFromSheet = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.object({ accessToken: z.string().min(10), onlyIfStale: z.boolean().optional() }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -91,16 +114,26 @@ export const syncRosterFromSheet = createServerFn({ method: "POST" })
     });
     const { data: who } = await db.auth.getUser(data.accessToken);
     if (!who.user) return { ok: false as const, error: "Session expirée" };
-    const { data: isAdmin } = await db.rpc("has_role", { _user_id: who.user.id, _role: "admin" } as never);
+    const { data: isAdmin } = await db.rpc("has_role", {
+      _user_id: who.user.id,
+      _role: "admin",
+    } as never);
     if (isAdmin !== true) return { ok: false as const, error: "Réservé aux admins" };
 
     const fetched = await readRosterSheet();
     if ("error" in fetched) return { ok: false as const, error: fetched.error };
 
-    const { data: result, error } = await db.rpc("admin_sync_roster", { _rows: fetched.rows } as never);
+    const { data: result, error } = await db.rpc("admin_sync_roster", {
+      _rows: fetched.rows,
+    } as never);
     if (error) return { ok: false as const, error: error.message };
     lastSheetSyncAt = Date.now();
-    const r = result as { total: number; adherents: number; profiles_matched: number; relinked?: number };
+    const r = result as {
+      total: number;
+      adherents: number;
+      profiles_matched: number;
+      relinked?: number;
+    };
     return {
       ok: true as const,
       skipped: false as const,
@@ -117,7 +150,7 @@ export const syncRosterFromSheet = createServerFn({ method: "POST" })
  * so recent adhesion or Non-Stan updates on Google Sheets take effect within 1 minute automatically.
  */
 export const refreshRosterIfStale = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ accessToken: z.string().min(10) }).parse(d))
+  .validator((d: unknown) => z.object({ accessToken: z.string().min(10) }).parse(d))
   .handler(async ({ data }) => {
     const db = createClient(supabaseUrl(), supabaseAnonKey(), {
       global: { headers: { Authorization: `Bearer ${data.accessToken}` } },
@@ -139,7 +172,7 @@ export const refreshRosterIfStale = createServerFn({ method: "POST" })
  * claim_student_roster_status for the caller. If still not on the Sheet, keeps them pending.
  */
 export const reverifyStudentWithSheet = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         accessToken: z.string().min(10),
@@ -156,7 +189,14 @@ export const reverifyStudentWithSheet = createServerFn({ method: "POST" })
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: who } = await db.auth.getUser(data.accessToken);
-    if (!who.user) return { ok: false as const, matched: false, approved: false, adhesionStatus: false, synced: false };
+    if (!who.user)
+      return {
+        ok: false as const,
+        matched: false,
+        approved: false,
+        adhesionStatus: false,
+        synced: false,
+      };
 
     const syncRes = await syncSheetWithServerSecret({ force: Boolean(data.forceSync) });
 
@@ -195,7 +235,7 @@ export const reverifyStudentWithSheet = createServerFn({ method: "POST" })
  * matching pending account immediately), then mirrors the row to the "Non-Stan" Google Sheet tab.
  */
 export const addExterneToRoster = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         accessToken: z.string().min(10),
@@ -211,7 +251,10 @@ export const addExterneToRoster = createServerFn({ method: "POST" })
     });
     const { data: who } = await db.auth.getUser(data.accessToken);
     if (!who.user) return { ok: false as const, error: "Session expirée" };
-    const { data: isAdmin } = await db.rpc("has_role", { _user_id: who.user.id, _role: "admin" } as never);
+    const { data: isAdmin } = await db.rpc("has_role", {
+      _user_id: who.user.id,
+      _role: "admin",
+    } as never);
     if (isAdmin !== true) return { ok: false as const, error: "Réservé aux admins" };
 
     const first = data.firstName.trim();

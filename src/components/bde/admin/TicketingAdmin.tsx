@@ -1,19 +1,38 @@
+import { EventPoster } from "./EventPoster";
+import type { RosterEntry } from "@/lib/database.types";
 import { isMinor } from "@/lib/minor";
-import { classLabel } from "@/lib/afterclass-flow";
+import { CLASS_OPTIONS, classLabel, toClassOption } from "@/lib/afterclass-flow";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, Banknote, CheckCircle2, Mail, RefreshCw, Search, Send, Upload, UserPlus } from "lucide-react";
+import {
+  AlertTriangle,
+  Banknote,
+  CheckCircle2,
+  Mail,
+  RefreshCw,
+  Search,
+  Send,
+  Upload,
+  UserPlus,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { afterclassEndsAt } from "@/lib/afterclass";
 import { syncRosterFromSheet } from "@/lib/roster-sheet.functions";
 import { supabase } from "@/lib/supabase";
-import { isSameParisDay } from "@/lib/ticket-email-template";
+import { isSameCannesDay } from "@/lib/ticket-email-template";
 import {
   adminGetEmailStatus,
   adminSendTicketBatch,
@@ -42,7 +61,7 @@ import {
   type TierRow,
 } from "@/lib/ticketing";
 
-const db = supabase as any;
+const db = supabase;
 
 type P = {
   id: string;
@@ -52,16 +71,6 @@ type P = {
   class_track: string | null;
   adhesion_status?: boolean | null;
   age?: number | null;
-};
-
-type RosterEntry = {
-  id: number;
-  class_track: string;
-  first_name: string;
-  last_name: string;
-  norm_first_name: string;
-  norm_last_name: string;
-  adhesion_status: boolean;
 };
 
 const fullName = (p?: P) =>
@@ -74,7 +83,7 @@ function ticketHolder(t: TicketRow, profiles: Map<string, P> | undefined) {
       name: fullName(p),
       email: p.email ?? "",
       classTrack: p.class_track ?? null,
-      adherent: Boolean(p.adhesion_status),
+      adherent: toClassOption(p.class_track) !== "EXT" && Boolean(p.adhesion_status),
       age: p.age ?? null,
       isGuest: false,
     };
@@ -84,7 +93,7 @@ function ticketHolder(t: TicketRow, profiles: Map<string, P> | undefined) {
     name: guestName || t.guest_email || "—",
     email: t.guest_email ?? "",
     classTrack: t.guest_class_track ?? null,
-    adherent: Boolean(t.guest_adherent),
+    adherent: toClassOption(t.guest_class_track) !== "EXT" && Boolean(t.guest_adherent),
     age: t.guest_age ?? null,
     isGuest: true,
   };
@@ -294,46 +303,45 @@ export function EventsAdmin() {
       <details className={box}>
         <summary className="cursor-pointer font-medium">Nouvel événement · liste adhérents</summary>
         <div className="mt-4 space-y-6">
-      {/* Synchronisation CSV de la liste des adhérents BDE */}
-      <AdherentsCsvImporter roster={roster} profiles={profiles} onSynced={refresh} />
+          {/* Synchronisation CSV de la liste des adhérents BDE */}
+          <AdherentsCsvImporter roster={roster} profiles={profiles} onSynced={refresh} />
 
-      <div className={box}>
-        <p className="mb-3 font-medium">Nouvel événement</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Input
-            placeholder="Titre (ex. After-Class #2 — Bal Masqué)"
-            value={form.title}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
-          />
-          <Input
-            type="datetime-local"
-            value={form.starts_at}
-            onChange={(e) => setForm({ ...form, starts_at: e.target.value })}
-          />
-          <Input
-            placeholder="Lieu"
-            value={form.location}
-            onChange={(e) => setForm({ ...form, location: e.target.value })}
-          />
-          <Input
-            type="number"
-            min={1}
-            placeholder="Capacité totale (ex. 300)"
-            value={form.capacity}
-            onChange={(e) => setForm({ ...form, capacity: e.target.value })}
-          />
-          <Input
-            className="sm:col-span-2"
-            placeholder="Description & thème"
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-          />
-        </div>
-        <Button className="mt-3" size="sm" onClick={createEvent}>
-          Créer l'événement
-        </Button>
-      </div>
-
+          <div className={box}>
+            <p className="mb-3 font-medium">Nouvel événement</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                placeholder="Titre (ex. After-Class #2 — Bal Masqué)"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+              />
+              <Input
+                type="datetime-local"
+                value={form.starts_at}
+                onChange={(e) => setForm({ ...form, starts_at: e.target.value })}
+              />
+              <Input
+                placeholder="Lieu"
+                value={form.location}
+                onChange={(e) => setForm({ ...form, location: e.target.value })}
+              />
+              <Input
+                type="number"
+                min={1}
+                placeholder="Capacité totale (ex. 300)"
+                value={form.capacity}
+                onChange={(e) => setForm({ ...form, capacity: e.target.value })}
+              />
+              <Input
+                className="sm:col-span-2"
+                placeholder="Description & thème"
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+            </div>
+            <Button className="mt-3" size="sm" onClick={createEvent}>
+              Créer l'événement
+            </Button>
+          </div>
         </div>
       </details>
     </div>
@@ -355,25 +363,27 @@ function AdherentsCsvImporter({
   const [busy, setBusy] = useState(false);
 
   const candidates = useMemo<MatchCandidate[]>(() => {
-    const out: MatchCandidate[] = roster.map((r) => ({
-      id: `roster:${r.id}`,
-      label: `${r.first_name} ${r.last_name} · ${classLabel(r.class_track)}`,
-      firstName: r.first_name,
-      lastName: r.last_name,
-      classTrack: r.class_track,
-      meta: r.adhesion_status ? "Déjà adhérent" : "Non-adhérent",
-    }));
+    const out: MatchCandidate[] = roster
+      .filter((r) => toClassOption(r.class_track) !== "EXT")
+      .map((r) => ({
+        id: `roster:${r.id}`,
+        label: `${r.first_name} ${r.last_name} · ${classLabel(r.class_track)}`,
+        firstName: r.first_name,
+        lastName: r.last_name,
+        classTrack: r.class_track,
+        meta: r.adhesion_status ? "Déjà adhérent" : "Non-adhérent",
+      }));
 
     // Include any registered profile not already in the roster list
     if (profiles) {
       const rosterKeys = new Set(roster.map((r) => `${r.norm_first_name}|${r.norm_last_name}`));
       for (const p of profiles.values()) {
-        if (!p.first_name || !p.last_name) continue;
+        if (!p.first_name || !p.last_name || toClassOption(p.class_track) === "EXT") continue;
         const k = `${p.first_name.toLowerCase().replace(/[^a-z]/g, "")}|${p.last_name.toLowerCase().replace(/[^a-z]/g, "")}`;
         if (!rosterKeys.has(k)) {
           out.push({
             id: `profile:${p.id}`,
-            label: `${p.first_name} ${p.last_name} · ${p.class_track ?? "Compte inscrit"}`,
+            label: `${p.first_name} ${p.last_name} · ${classLabel(p.class_track) || "Compte inscrit"}`,
             firstName: p.first_name,
             lastName: p.last_name,
             email: p.email,
@@ -386,7 +396,10 @@ function AdherentsCsvImporter({
     return out;
   }, [roster, profiles]);
 
-  const adherentCount = useMemo(() => roster.filter((r) => r.adhesion_status).length, [roster]);
+  const adherentCount = useMemo(
+    () => roster.filter((r) => toClassOption(r.class_track) !== "EXT" && r.adhesion_status).length,
+    [roster],
+  );
 
   async function handleFile(file: File) {
     try {
@@ -450,6 +463,8 @@ function AdherentsCsvImporter({
       toast.error("Prénom et nom requis pour ajouter un nouvel élève au roster.");
       return;
     }
+    if (toClassOption(m.row.classTrack) === "EXT")
+      return void toast.error("Les invités Non-Stan ne sont pas adhérents.");
     const { data: rid, error } = await db.rpc("admin_upsert_roster_adherent", {
       _first_name: fn,
       _last_name: ln,
@@ -469,10 +484,13 @@ function AdherentsCsvImporter({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-medium text-foreground">
-            Liste officielle des adhérents BDE ({adherentCount} / {roster.length || "…"} adhérents actifs)
+            Liste officielle des adhérents BDE ({adherentCount} / {roster.length || "…"} adhérents
+            actifs)
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Importe ton CSV/Excel d'adhérents (colonnes Prénom + Nom, Nom complet ou Email). Tolère majuscules, accents et 1 faute de frappe ; bloque automatiquement les homonymes pour validation manuelle.
+            Importe ton CSV/Excel d'adhérents (colonnes Prénom + Nom, Nom complet ou Email). Tolère
+            majuscules, accents et 1 faute de frappe ; bloque automatiquement les homonymes pour
+            validation manuelle.
           </p>
         </div>
         <label className="press inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background px-4 py-2 text-xs font-medium hover:bg-muted">
@@ -574,7 +592,9 @@ function EventBlock({
   const [applyingPayments, setApplyingPayments] = useState(false);
 
   const [ticketQuery, setTicketQuery] = useState("");
-  const [ticketStatus, setTicketStatus] = useState<"all" | "reserved" | "cash_pending" | "paid" | "used">("all");
+  const [ticketStatus, setTicketStatus] = useState<
+    "all" | "reserved" | "cash_pending" | "paid" | "used"
+  >("all");
 
   const active = tickets.filter((t) => t.status !== "cancelled");
   const counts = { reserved: 0, paid: 0, used: 0 } as Record<string, number>;
@@ -589,6 +609,7 @@ function EventBlock({
     let cashPendingCents = 0;
     let cashPendingCount = 0;
     for (const t of active) {
+      if (event.test_only || t.test_only) continue;
       const price = tierById.get(t.tier_id)?.price_cents ?? 0;
       const pm = t.payment_method ?? (price === 0 ? "free" : "online");
       const effectivePrice = pm === "free" ? 0 : price;
@@ -602,7 +623,7 @@ function EventBlock({
       }
     }
     return { totalCents, onlineCents, cashCents, cashPendingCents, cashPendingCount };
-  }, [active, tierById]);
+  }, [active, tierById, event.test_only]);
 
   const paymentCandidates = useMemo<MatchCandidate[]>(() => {
     return active.map((t) => {
@@ -611,7 +632,7 @@ function EventBlock({
       const tr = tierById.get(t.tier_id);
       return {
         id: t.id,
-        label: `${h.name}${h.classTrack ? ` · ${h.classTrack}` : ""}${tr ? ` · ${tr.name} (${formatPrice(tr.price_cents)})` : ""} · ${TICKET_STATUS_LABEL[t.status]}`,
+        label: `${h.name}${h.classTrack ? ` · ${classLabel(h.classTrack)}` : ""}${tr ? ` · ${tr.name} (${formatPrice(tr.price_cents)})` : ""} · ${TICKET_STATUS_LABEL[t.status]}`,
         firstName: p?.first_name ?? t.guest_first_name ?? "",
         lastName: p?.last_name ?? t.guest_last_name ?? "",
         email: h.email || null,
@@ -627,7 +648,10 @@ function EventBlock({
       const { data, error } = await db.rpc("admin_event_checkins", { _event: event.id });
       if (error) throw error;
       return new Map<string, number | null>(
-        ((data ?? []) as { ticket_id: string; age: number | null }[]).map((r) => [r.ticket_id, r.age]),
+        ((data ?? []) as { ticket_id: string; age: number | null }[]).map((r) => [
+          r.ticket_id,
+          r.age,
+        ]),
       );
     },
   });
@@ -645,7 +669,8 @@ function EventBlock({
   });
 
   async function saveEventEdits() {
-    if (!evDraft.title.trim() || !evDraft.starts_at) return void toast.error("Titre et date requis.");
+    if (!evDraft.title.trim() || !evDraft.starts_at)
+      return void toast.error("Titre et date requis.");
     const { error } = await db
       .from("events")
       .update({
@@ -767,7 +792,7 @@ function EventBlock({
   ) {
     const uniqueIds = [...new Set(ids)];
     if (!uniqueIds.length) return;
-    const patch: Record<string, unknown> = {
+    const patch: Partial<TicketRow> = {
       status,
       paid_at: status === "paid" ? new Date().toISOString() : null,
     };
@@ -837,25 +862,30 @@ function EventBlock({
     setSelectedTicketsByRow({});
   }
 
-  function exportRows(kind: "csv" | "xlsx") {
+  async function exportRows(kind: "csv" | "xlsx") {
     const rows = active.map((t) => {
       const h = ticketHolder(t, profiles);
       const tr = tierById.get(t.tier_id);
       return {
         Nom: h.name,
         Email: h.email,
-        Classe: h.classTrack ?? "",
+        Classe: classLabel(h.classTrack),
         Adhérent: h.adherent ? "Oui" : "Non",
         Tarif: tr?.name ?? "",
         "Prix (€)": tr ? tr.price_cents / 100 : 0,
-        Paiement: t.payment_method === "cash" ? "Espèces" : t.payment_method === "free" ? "Gratuit" : "HelloAsso",
+        Paiement:
+          t.payment_method === "cash"
+            ? "Espèces"
+            : t.payment_method === "free"
+              ? "Gratuit"
+              : "HelloAsso",
         Statut: TICKET_STATUS_LABEL[t.status],
       };
     });
     if (kind === "csv") download(rowsToCsv(rows), "text/csv", `billets-${event.title}.csv`);
     else
       download(
-        rowsToXlsx(rows) as BlobPart,
+        (await rowsToXlsx(rows)) as BlobPart,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         `billets-${event.title}.xlsx`,
       );
@@ -877,9 +907,7 @@ function EventBlock({
       active
         .filter(
           (t) =>
-            t.status === "paid" &&
-            !t.reminder_sent_at &&
-            !isSameParisDay(t.confirmation_sent_at),
+            t.status === "paid" && !t.reminder_sent_at && !isSameCannesDay(t.confirmation_sent_at),
         )
         .map((t) => t.id),
     [active],
@@ -957,7 +985,8 @@ function EventBlock({
           </p>
           {revenue.totalCents > 0 || revenue.cashPendingCount > 0 ? (
             <p className="mt-0.5 text-xs text-muted-foreground">
-              HelloAsso : {formatPrice(revenue.onlineCents)} · Espèces : {formatPrice(revenue.cashCents)}
+              HelloAsso : {formatPrice(revenue.onlineCents)} · Espèces :{" "}
+              {formatPrice(revenue.cashCents)}
               {revenue.cashPendingCount > 0
                 ? ` · ${revenue.cashPendingCount} espèces en attente (${formatPrice(revenue.cashPendingCents)})`
                 : ""}
@@ -965,6 +994,9 @@ function EventBlock({
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
+          {event.published && !event.test_only && Date.parse(event.starts_at) > Date.now() && (
+            <EventPoster event={event} tiers={tiers} />
+          )}
           <Button
             size="sm"
             variant={manualPanelMode === "cash" ? "default" : "outline"}
@@ -1039,7 +1071,10 @@ function EventBlock({
           onCreated={async (ticketId) => {
             setManualPanelMode(null);
             onChange();
-            await sendBatchInChunks([ticketId], "confirmation", { force: false, silentIfEmpty: true });
+            await sendBatchInChunks([ticketId], "confirmation", {
+              force: false,
+              silentIfEmpty: true,
+            });
           }}
           onClose={() => setManualPanelMode(null)}
         />
@@ -1102,7 +1137,10 @@ function EventBlock({
               {(
                 [
                   ["all", "Tous"],
-                  ["cash_pending", `Espèces en attente${revenue.cashPendingCount ? ` (${revenue.cashPendingCount})` : ""}`],
+                  [
+                    "cash_pending",
+                    `Espèces en attente${revenue.cashPendingCount ? ` (${revenue.cashPendingCount})` : ""}`,
+                  ],
                   ["reserved", "Réservés"],
                   ["paid", "Payés"],
                   ["used", "Entrés"],
@@ -1141,9 +1179,14 @@ function EventBlock({
                 const minor = isMinor(age);
                 const isCash = t.payment_method === "cash";
                 return (
-                  <TableRow key={t.id} className={minor ? "bg-yellow-100 dark:bg-yellow-400/20" : ""}>
+                  <TableRow
+                    key={t.id}
+                    className={minor ? "bg-yellow-100 dark:bg-yellow-400/20" : ""}
+                  >
                     <TableCell className="font-medium">
-                      <span className={minor ? "rounded bg-yellow-300 px-1.5 text-slate-950" : ""}>{h.name}</span>
+                      <span className={minor ? "rounded bg-yellow-300 px-1.5 text-slate-950" : ""}>
+                        {h.name}
+                      </span>
                       {h.adherent ? (
                         <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
                           Adhérent
@@ -1155,11 +1198,18 @@ function EventBlock({
                         </span>
                       ) : null}
                     </TableCell>
-                    <TableCell className={`tabular-nums ${minor ? "font-bold text-yellow-800" : ""}`}>
-                      {age ?? "—"}{minor ? " · mineur" : ""}
+                    <TableCell
+                      className={`tabular-nums ${minor ? "font-bold text-yellow-800" : ""}`}
+                    >
+                      {age ?? "—"}
+                      {minor ? " · mineur" : ""}
                     </TableCell>
-                    <TableCell className="hidden sm:table-cell">{h.classTrack ?? "—"}</TableCell>
-                    <TableCell className="hidden sm:table-cell">{tierById.get(t.tier_id)?.name}</TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      {classLabel(h.classTrack) || "—"}
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      {tierById.get(t.tier_id)?.name}
+                    </TableCell>
                     <TableCell>
                       <span>{TICKET_STATUS_LABEL[t.status]}</span>
                       {isCash ? (
@@ -1192,7 +1242,11 @@ function EventBlock({
                           <Button size="sm" onClick={() => void setStatus([t.id], "paid", "cash")}>
                             Confirmer espèces
                           </Button>
-                          <Button size="sm" variant="outline" onClick={() => void setStatus([t.id], "paid", "online")}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void setStatus([t.id], "paid", "online")}
+                          >
                             Payé en ligne
                           </Button>
                         </>
@@ -1207,13 +1261,21 @@ function EventBlock({
                           >
                             {sendingTicketId === t.id ? "Envoi…" : "Renvoyer QR"}
                           </Button>
-                          <Button size="sm" variant="outline" onClick={() => void setStatus([t.id], "reserved")}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void setStatus([t.id], "reserved")}
+                          >
                             Annuler paiement
                           </Button>
                         </>
                       ) : null}
                       {t.status !== "used" ? (
-                        <Button size="sm" variant="ghost" onClick={() => void setStatus([t.id], "cancelled")}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void setStatus([t.id], "cancelled")}
+                        >
                           Annuler
                         </Button>
                       ) : null}
@@ -1227,185 +1289,194 @@ function EventBlock({
       ) : null}
 
       <details className="mt-5 group">
-        <summary className="cursor-pointer text-sm font-medium text-muted-foreground">Tarifs & import des paiements</summary>
-      <div className="mt-5 space-y-2.5">
-        <p className="text-sm font-medium">Tarifs & conditions d'éligibilité</p>
-        {tiers.map((t) => {
-          const elig = (t.eligibility ?? "all") as TierEligibility;
-          const isEditing = editingTierId === t.id;
-          return isEditing ? (
-            <div key={t.id} className="grid gap-2 rounded-xl border border-border bg-muted/30 p-3 sm:grid-cols-5">
-              <Input
-                value={tierDraft.name}
-                onChange={(e) => setTierDraft({ ...tierDraft, name: e.target.value })}
-                placeholder="Nom"
-              />
-              <Input
-                type="number"
-                min={0}
-                step="0.5"
-                value={tierDraft.price}
-                onChange={(e) => setTierDraft({ ...tierDraft, price: e.target.value })}
-                placeholder="Prix €"
-              />
-              <select
-                value={tierDraft.eligibility}
-                onChange={(e) => setTierDraft({ ...tierDraft, eligibility: e.target.value as TierEligibility })}
-                className="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
+        <summary className="cursor-pointer text-sm font-medium text-muted-foreground">
+          Tarifs & import des paiements
+        </summary>
+        <div className="mt-5 space-y-2.5">
+          <p className="text-sm font-medium">Tarifs & conditions d'éligibilité</p>
+          {tiers.map((t) => {
+            const elig = (t.eligibility ?? "all") as TierEligibility;
+            const isEditing = editingTierId === t.id;
+            return isEditing ? (
+              <div
+                key={t.id}
+                className="grid gap-2 rounded-xl border border-border bg-muted/30 p-3 sm:grid-cols-5"
               >
-                <option value="all">Ouvert à tous</option>
-                <option value="adherent">Adhérents BDE uniquement</option>
-                <option value="non_adherent">Non-adhérents uniquement</option>
-              </select>
-              <Input
-                type="number"
-                min={1}
-                value={tierDraft.quota}
-                onChange={(e) => setTierDraft({ ...tierDraft, quota: e.target.value })}
-                placeholder="Quota (vide = illimité)"
-              />
-              <div className="flex gap-1.5">
-                <Button size="sm" onClick={() => void saveTierEdit(t.id)}>
-                  OK
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setEditingTierId(null)}>
-                  Annuler
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div
-              key={t.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-background px-3.5 py-2 text-sm"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{t.name}</span>
-                <span className="font-mono-meta font-semibold">{formatPrice(t.price_cents)}</span>
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
-                  {TIER_ELIGIBILITY_LABEL[elig]}
-                </span>
-                {t.quota ? <span className="text-xs text-muted-foreground">· {t.quota} places</span> : null}
-                {t.sales_end ? (
-                  <span className="text-xs text-muted-foreground">
-                    · jusqu'au {new Date(t.sales_end).toLocaleString("fr-FR")}
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex items-center gap-1">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setEditingTierId(t.id);
-                    setTierDraft({
-                      name: t.name,
-                      price: String(t.price_cents / 100),
-                      quota: t.quota ? String(t.quota) : "",
-                      eligibility: elig,
-                    });
-                  }}
+                <Input
+                  value={tierDraft.name}
+                  onChange={(e) => setTierDraft({ ...tierDraft, name: e.target.value })}
+                  placeholder="Nom"
+                />
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={tierDraft.price}
+                  onChange={(e) => setTierDraft({ ...tierDraft, price: e.target.value })}
+                  placeholder="Prix €"
+                />
+                <select
+                  value={tierDraft.eligibility}
+                  onChange={(e) =>
+                    setTierDraft({ ...tierDraft, eligibility: e.target.value as TierEligibility })
+                  }
+                  className="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
                 >
-                  Modifier
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => void delTier(t.id)}>
-                  Supprimer
-                </Button>
+                  <option value="all">Ouvert à tous</option>
+                  <option value="adherent">Adhérents BDE uniquement</option>
+                  <option value="non_adherent">Non-adhérents uniquement</option>
+                </select>
+                <Input
+                  type="number"
+                  min={1}
+                  value={tierDraft.quota}
+                  onChange={(e) => setTierDraft({ ...tierDraft, quota: e.target.value })}
+                  placeholder="Quota (vide = illimité)"
+                />
+                <div className="flex gap-1.5">
+                  <Button size="sm" onClick={() => void saveTierEdit(t.id)}>
+                    OK
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setEditingTierId(null)}>
+                    Annuler
+                  </Button>
+                </div>
               </div>
-            </div>
-          );
-        })}
+            ) : (
+              <div
+                key={t.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-background px-3.5 py-2 text-sm"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{t.name}</span>
+                  <span className="font-mono-meta font-semibold">{formatPrice(t.price_cents)}</span>
+                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
+                    {TIER_ELIGIBILITY_LABEL[elig]}
+                  </span>
+                  {t.quota ? (
+                    <span className="text-xs text-muted-foreground">· {t.quota} places</span>
+                  ) : null}
+                  {t.sales_end ? (
+                    <span className="text-xs text-muted-foreground">
+                      · jusqu'au {new Date(t.sales_end).toLocaleString("fr-FR")}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setEditingTierId(t.id);
+                      setTierDraft({
+                        name: t.name,
+                        price: String(t.price_cents / 100),
+                        quota: t.quota ? String(t.quota) : "",
+                        eligibility: elig,
+                      });
+                    }}
+                  >
+                    Modifier
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => void delTier(t.id)}>
+                    Supprimer
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
 
-        <div className="grid gap-2 pt-1 sm:grid-cols-6">
-          <Input
-            placeholder="Nom (ex. Tarif Adhérent)"
-            value={tier.name}
-            onChange={(e) => setTier({ ...tier, name: e.target.value })}
-          />
-          <Input
-            type="number"
-            min={0}
-            step="0.5"
-            placeholder="Prix €"
-            value={tier.price}
-            onChange={(e) => setTier({ ...tier, price: e.target.value })}
-          />
-          <select
-            aria-label="Éligibilité du tarif"
-            value={tier.eligibility}
-            onChange={(e) => setTier({ ...tier, eligibility: e.target.value as TierEligibility })}
-            className="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
-          >
-            <option value="all">Ouvert à tous</option>
-            <option value="adherent">Adhérents BDE</option>
-            <option value="non_adherent">Non-adhérents</option>
-          </select>
-          <Input
-            type="number"
-            min={1}
-            placeholder="Quota optionnel"
-            value={tier.quota}
-            onChange={(e) => setTier({ ...tier, quota: e.target.value })}
-          />
-          <Input
-            type="datetime-local"
-            value={tier.sales_end}
-            onChange={(e) => setTier({ ...tier, sales_end: e.target.value })}
-          />
-          <Button size="sm" onClick={() => void addTier()}>
-            Ajouter tarif
-          </Button>
-        </div>
-      </div>
-
-      {/* Import intelligent des paiements (email ou nom/prénom avec tolérance 1 lettre + garde homonymes) */}
-      <div className="mt-5 rounded-xl border border-dashed border-border p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <Label className="text-sm font-medium">
-              Rapprocher un fichier de paiements (.csv / .xlsx — par email ou par nom/prénom)
-            </Label>
-            <p className="text-xs text-muted-foreground">
-              Gère les majuscules, accents et écarts d'1 lettre. Les homonymes (même nom ou même prénom) et écarts de montant sont signalés avant validation.
-            </p>
+          <div className="grid gap-2 pt-1 sm:grid-cols-6">
+            <Input
+              placeholder="Nom (ex. Tarif Adhérent)"
+              value={tier.name}
+              onChange={(e) => setTier({ ...tier, name: e.target.value })}
+            />
+            <Input
+              type="number"
+              min={0}
+              step="0.5"
+              placeholder="Prix €"
+              value={tier.price}
+              onChange={(e) => setTier({ ...tier, price: e.target.value })}
+            />
+            <select
+              aria-label="Éligibilité du tarif"
+              value={tier.eligibility}
+              onChange={(e) => setTier({ ...tier, eligibility: e.target.value as TierEligibility })}
+              className="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
+            >
+              <option value="all">Ouvert à tous</option>
+              <option value="adherent">Adhérents BDE</option>
+              <option value="non_adherent">Non-adhérents</option>
+            </select>
+            <Input
+              type="number"
+              min={1}
+              placeholder="Quota optionnel"
+              value={tier.quota}
+              onChange={(e) => setTier({ ...tier, quota: e.target.value })}
+            />
+            <Input
+              type="datetime-local"
+              value={tier.sales_end}
+              onChange={(e) => setTier({ ...tier, sales_end: e.target.value })}
+            />
+            <Button size="sm" onClick={() => void addTier()}>
+              Ajouter tarif
+            </Button>
           </div>
-          <Input
-            type="file"
-            accept=".xlsx,.xls,.csv,.tsv"
-            className="max-w-xs"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void importPaymentsFile(f);
-              e.currentTarget.value = "";
-            }}
-          />
         </div>
 
-        {paymentResults ? (
-          <CsvMatchReviewPanel
-            title="Vérification des paiements avant activation des QR codes"
-            results={paymentResults}
-            candidates={paymentCandidates}
-            selectedByRow={selectedTicketsByRow}
-            setSelectedByRow={setSelectedTicketsByRow}
-            busy={applyingPayments}
-            onCancel={() => {
-              setPaymentResults(null);
-              setSelectedTicketsByRow({});
-            }}
-            onConfirm={() => void applyPaymentMatches()}
-            confirmLabel={`Activer ${[...new Set(Object.values(selectedTicketsByRow).filter(Boolean))].length} billet(s) payé(s)`}
-            checkAmountMismatch={(row, chosenId) => {
-              if (row.amountCents == null || !chosenId) return null;
-              const tk = active.find((t) => t.id === chosenId);
-              if (!tk) return null;
-              const tr = tierById.get(tk.tier_id);
-              if (!tr || tr.price_cents === row.amountCents) return null;
-              return `Montant CSV (${formatPrice(row.amountCents)}) ≠ tarif réservé (${formatPrice(tr.price_cents)})`;
-            }}
-          />
-        ) : null}
-      </div>
+        {/* Import intelligent des paiements (email ou nom/prénom avec tolérance 1 lettre + garde homonymes) */}
+        <div className="mt-5 rounded-xl border border-dashed border-border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <Label className="text-sm font-medium">
+                Rapprocher un fichier de paiements (.csv / .xlsx — par email ou par nom/prénom)
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Gère les majuscules, accents et écarts d'1 lettre. Les homonymes (même nom ou même
+                prénom) et écarts de montant sont signalés avant validation.
+              </p>
+            </div>
+            <Input
+              type="file"
+              accept=".xlsx,.xls,.csv,.tsv"
+              className="max-w-xs"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void importPaymentsFile(f);
+                e.currentTarget.value = "";
+              }}
+            />
+          </div>
 
+          {paymentResults ? (
+            <CsvMatchReviewPanel
+              title="Vérification des paiements avant activation des QR codes"
+              results={paymentResults}
+              candidates={paymentCandidates}
+              selectedByRow={selectedTicketsByRow}
+              setSelectedByRow={setSelectedTicketsByRow}
+              busy={applyingPayments}
+              onCancel={() => {
+                setPaymentResults(null);
+                setSelectedTicketsByRow({});
+              }}
+              onConfirm={() => void applyPaymentMatches()}
+              confirmLabel={`Activer ${[...new Set(Object.values(selectedTicketsByRow).filter(Boolean))].length} billet(s) payé(s)`}
+              checkAmountMismatch={(row, chosenId) => {
+                if (row.amountCents == null || !chosenId) return null;
+                const tk = active.find((t) => t.id === chosenId);
+                if (!tk) return null;
+                const tr = tierById.get(tk.tier_id);
+                if (!tr || tr.price_cents === row.amountCents) return null;
+                return `Montant CSV (${formatPrice(row.amountCents)}) ≠ tarif réservé (${formatPrice(tr.price_cents)})`;
+              }}
+            />
+          ) : null}
+        </div>
       </details>
     </article>
   );
@@ -1539,7 +1610,9 @@ function CsvMatchReviewPanel({
                       <span className="text-rose-600 dark:text-rose-400">Non trouvé</span>
                     )}
                     {amountWarn ? (
-                      <p className="mt-0.5 font-semibold text-amber-700 dark:text-amber-300">{amountWarn}</p>
+                      <p className="mt-0.5 font-semibold text-amber-700 dark:text-amber-300">
+                        {amountWarn}
+                      </p>
                     ) : null}
                   </TableCell>
                   <TableCell className="text-xs">
@@ -1638,7 +1711,12 @@ export function ShopAdmin() {
       return { products: p.data as HoodieProduct[], orders: o.data as HoodieOrderRow[] };
     },
   });
-  const [form, setForm] = useState({ name: "Sweat BDE", price: "", colors: "", nickname_max: "12" });
+  const [form, setForm] = useState({
+    name: "Sweat BDE",
+    price: "",
+    colors: "",
+    nickname_max: "12",
+  });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["admin_shop"] });
@@ -1689,7 +1767,7 @@ export function ShopAdmin() {
     toast.success(`${ids.length} commande(s) marquée(s) payée(s).`);
     refresh();
   }
-  function exportOrders(kind: "csv" | "xlsx") {
+  async function exportOrders(kind: "csv" | "xlsx") {
     const rows = (data?.orders ?? [])
       .filter((o) => o.status !== "cancelled")
       .map((o) => {
@@ -1707,7 +1785,7 @@ export function ShopAdmin() {
     if (kind === "csv") download(rowsToCsv(rows), "text/csv", "commandes-sweats.csv");
     else
       download(
-        rowsToXlsx(rows) as BlobPart,
+        (await rowsToXlsx(rows)) as BlobPart,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "commandes-sweats.xlsx",
       );
@@ -1778,7 +1856,9 @@ export function ShopAdmin() {
           </div>
         </div>
         <div className="mt-3">
-          <Label className="text-sm">Importer les paiements (.xlsx / .csv avec une colonne email)</Label>
+          <Label className="text-sm">
+            Importer les paiements (.xlsx / .csv avec une colonne email)
+          </Label>
           <Input
             type="file"
             accept=".xlsx,.xls,.csv"
@@ -1864,6 +1944,7 @@ function CashSalePanel({
   const [classTrack, setClassTrack] = useState("");
   const [age, setAge] = useState("");
   const [adherent, setAdherent] = useState(false);
+  const external = toClassOption(classTrack) === "EXT";
   const [tierId, setTierId] = useState(defaultTierId);
   const [busy, setBusy] = useState(false);
 
@@ -1912,7 +1993,7 @@ function CashSalePanel({
           email: p.email ?? "",
           classTrack: p.class_track ?? "",
           age: p.age ?? null,
-          adherent: Boolean(p.adhesion_status),
+          adherent: toClassOption(p.class_track) !== "EXT" && Boolean(p.adhesion_status),
           source: "compte",
         });
         if (out.length >= 10) break;
@@ -1921,7 +2002,9 @@ function CashSalePanel({
 
     if (out.length < 10) {
       for (const r of roster) {
-        const hay = fold(`${r.first_name} ${r.last_name} ${r.class_track} ${classLabel(r.class_track)}`);
+        const hay = fold(
+          `${r.first_name} ${r.last_name} ${r.class_track} ${classLabel(r.class_track)}`,
+        );
         if (!hay.includes(q)) continue;
         const k = `${fold(r.first_name)}|${fold(r.last_name)}`;
         if (seen.has(k)) continue;
@@ -1933,7 +2016,7 @@ function CashSalePanel({
           email: "",
           classTrack: r.class_track,
           age: null,
-          adherent: Boolean(r.adhesion_status),
+          adherent: toClassOption(r.class_track) !== "EXT" && Boolean(r.adhesion_status),
           source: "liste",
         });
         if (out.length >= 10) break;
@@ -1944,6 +2027,12 @@ function CashSalePanel({
 
   async function submit() {
     if (!tierId) return void toast.error("Ajoute d'abord au moins un tarif sur l'événement.");
+    if (
+      mode === "cash" &&
+      external &&
+      tiers.some((t) => t.id === tierId && t.eligibility === "adherent")
+    )
+      return void toast.error("Choisis un tarif ouvert aux invités Non-Stan.");
     if (!selectedUserId && (!firstName.trim() || !lastName.trim())) {
       return void toast.error("Prénom et nom requis.");
     }
@@ -1959,7 +2048,7 @@ function CashSalePanel({
         _email: selectedUserId ? null : email.trim() || null,
         _class_track: selectedUserId ? null : classTrack.trim() || null,
         _age: selectedUserId ? null : age ? Number(age) : null,
-        _adherent: selectedUserId ? null : adherent,
+        _adherent: selectedUserId ? null : !external && adherent,
         _free: isInvite,
         _message: invitationMessage.trim() || null,
       });
@@ -1990,10 +2079,14 @@ function CashSalePanel({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm font-semibold text-foreground">
-            {isInvite ? "Envoyer une invitation / billet offert (0 €)" : "Encaisser un billet en espèces"}
+            {isInvite
+              ? "Envoyer une invitation / billet offert (0 €)"
+              : "Encaisser un billet en espèces"}
           </p>
           <p className="text-xs text-muted-foreground">
-            Recherche un élève (compte ou Google Sheet) ou ajoute une personne manuellement. Le billet est validé immédiatement et le QR code est envoyé par e-mail si une adresse est renseignée.
+            Recherche un élève (compte ou Google Sheet) ou ajoute une personne manuellement. Le
+            billet est validé immédiatement et le QR code est envoyé par e-mail si une adresse est
+            renseignée.
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -2040,7 +2133,7 @@ function CashSalePanel({
                   setFirstName(s.firstName);
                   setLastName(s.lastName);
                   setEmail(s.email);
-                  setClassTrack(s.classTrack);
+                  setClassTrack(toClassOption(s.classTrack) || s.classTrack);
                   setAge(s.age ? String(s.age) : "");
                   setAdherent(s.adherent);
                   pickTierForAdhesion(s.adherent);
@@ -2049,11 +2142,12 @@ function CashSalePanel({
               >
                 <span className="font-medium text-foreground">
                   {s.firstName} {s.lastName}
-                  {s.classTrack ? ` · ${s.classTrack}` : ""}
+                  {s.classTrack ? ` · ${classLabel(s.classTrack)}` : ""}
                   {s.email ? ` · ${s.email}` : ""}
                 </span>
                 <span className="shrink-0 text-[10px] text-muted-foreground">
-                  {s.adherent ? "Adhérent" : "Non-adhérent"} · {s.source === "compte" ? "Compte" : "Liste Sheet"}
+                  {s.adherent ? "Adhérent" : "Non-adhérent"} ·{" "}
+                  {s.source === "compte" ? "Compte" : "Liste Sheet"}
                 </span>
               </button>
             ))}
@@ -2064,7 +2158,11 @@ function CashSalePanel({
       {selectedUserId ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
           <span>
-            Compte lié : <strong>{firstName} {lastName}</strong> ({email}) · {adherent ? "Adhérent BDE" : "Non-adhérent"}
+            Compte lié :{" "}
+            <strong>
+              {firstName} {lastName}
+            </strong>{" "}
+            ({email}) · {adherent ? "Adhérent BDE" : "Non-adhérent"}
           </span>
           <button
             type="button"
@@ -2084,9 +2182,38 @@ function CashSalePanel({
         </div>
       ) : (
         <div className="grid gap-2.5 sm:grid-cols-3">
-          <Input placeholder="Prénom *" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-          <Input placeholder="Nom *" value={lastName} onChange={(e) => setLastName(e.target.value)} />
-          <Input placeholder="Classe (ex. MPSI)" value={classTrack} onChange={(e) => setClassTrack(e.target.value)} />
+          <Input
+            placeholder="Prénom *"
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+          />
+          <Input
+            placeholder="Nom *"
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+          />
+          <select
+            aria-label="Classe"
+            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+            value={classTrack}
+            onChange={(e) => {
+              setClassTrack(e.target.value);
+              if (e.target.value === "EXT") {
+                setAdherent(false);
+                pickTierForAdhesion(false);
+              }
+            }}
+          >
+            <option value="">Classe (optionnel)</option>
+            {classTrack && !toClassOption(classTrack) && (
+              <option value={classTrack}>{classTrack}</option>
+            )}
+            {CLASS_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
           <Input
             type="email"
             placeholder="Email (pour envoyer le QR)"
@@ -2128,7 +2255,7 @@ function CashSalePanel({
             className="h-9 rounded-md border border-input bg-background px-3 text-sm"
           >
             {tiers.map((t) => (
-              <option key={t.id} value={t.id}>
+              <option key={t.id} value={t.id} disabled={external && t.eligibility === "adherent"}>
                 {t.name} ({formatPrice(t.price_cents)})
               </option>
             ))}
@@ -2142,7 +2269,8 @@ function CashSalePanel({
           <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <input
               type="checkbox"
-              checked={adherent}
+              checked={!external && adherent}
+              disabled={external}
               onChange={(e) => {
                 setAdherent(e.target.checked);
                 pickTierForAdhesion(e.target.checked);

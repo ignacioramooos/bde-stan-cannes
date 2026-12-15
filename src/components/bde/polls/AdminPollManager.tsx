@@ -7,13 +7,28 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { usePolls } from "@/hooks/use-bde-data";
 import { rowsToCsv, rowsToXlsx } from "@/lib/admin-exports";
 import { supabase } from "@/lib/supabase";
 import { isBdeAdminMember } from "@/lib/bde-team";
 
-type VoteRow = { id: string; name: string; track: string; member: boolean; bde: boolean; option: string; date: string };
+type VoteRow = {
+  id: string;
+  name: string;
+  track: string;
+  member: boolean;
+  bde: boolean;
+  option: string;
+  date: string;
+};
 
 export function AdminPollManager() {
   const qc = useQueryClient();
@@ -33,25 +48,30 @@ export function AdminPollManager() {
     queryKey: ["admin_votes", pollId],
     enabled: !!supabase && !!pollId,
     queryFn: async () => {
-      const sb = supabase as any;
+      const sb = supabase;
       const { data: rows, error } = await sb
         .from("poll_responses")
         .select("id,option_id,user_id,created_at")
         .eq("poll_id", pollId)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      const ids = [...new Set((rows ?? []).map((r: any) => r.user_id))];
+      const ids = [...new Set((rows ?? []).map((r) => r.user_id))];
       const { data: profs } = ids.length
-        ? await sb.from("profiles").select("id,first_name,last_name,class_track,adhesion_status").in("id", ids)
+        ? await sb
+            .from("profiles")
+            .select("id,first_name,last_name,class_track,adhesion_status")
+            .in("id", ids)
         : { data: [] };
-      return (rows ?? []).map((r: any) => {
-        const p = (profs ?? []).find((x: any) => x.id === r.user_id);
+      return (rows ?? []).map((r) => {
+        const p = (profs ?? []).find((x) => x.id === r.user_id);
         return {
           id: r.id,
           name: p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "—" : "—",
           track: p?.class_track ?? "—",
-          member: p?.adhesion_status === true || isBdeAdminMember(p?.first_name, p?.last_name),
-          bde: isBdeAdminMember(p?.first_name, p?.last_name),
+          member:
+            p?.class_track !== "EXT" &&
+            (p?.adhesion_status === true || isBdeAdminMember(p?.first_name, p?.last_name)),
+          bde: p?.class_track !== "EXT" && isBdeAdminMember(p?.first_name, p?.last_name),
           option: poll?.options.find((o) => o.id === r.option_id)?.label ?? "—",
           date: new Date(r.created_at).toLocaleString("fr-FR"),
         };
@@ -72,10 +92,14 @@ export function AdminPollManager() {
           e.preventDefault();
           if (!supabase) return;
           setSaving(true);
-          const sb = supabase as any;
+          const sb = supabase;
           const { data: created, error } = await sb
             .from("polls")
-            .insert({ title: title.trim(), description: description.trim(), public_results: publicResults })
+            .insert({
+              title: title.trim(),
+              description: description.trim(),
+              public_results: publicResults,
+            })
             .select("id")
             .single();
           if (!error) {
@@ -101,7 +125,11 @@ export function AdminPollManager() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="poll-desc">Description</Label>
-          <Textarea id="poll-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <Textarea
+            id="poll-desc"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
         </div>
         <div className="space-y-2">
           <Label>Options</Label>
@@ -124,7 +152,12 @@ export function AdminPollManager() {
               </Button>
             </div>
           ))}
-          <Button type="button" variant="outline" size="sm" onClick={() => setOptions([...options, ""])}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setOptions([...options, ""])}
+          >
             <Plus /> Ajouter une option
           </Button>
         </div>
@@ -149,7 +182,9 @@ export function AdminPollManager() {
                 onChange={(e) => setSelected(e.target.value)}
               >
                 {polls.map((p) => (
-                  <option key={p.id} value={p.id}>{p.title}</option>
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
                 ))}
               </select>
               <Button
@@ -178,8 +213,8 @@ export function AdminPollManager() {
                 size="sm"
                 variant="outline"
                 disabled={!votes.length}
-                onClick={() => {
-                  const xlsx = rowsToXlsx(
+                onClick={async () => {
+                  const xlsx = await rowsToXlsx(
                     votes.map((v) => ({
                       Nom: v.name,
                       Classe: v.track,
@@ -205,7 +240,7 @@ export function AdminPollManager() {
                 variant="outline"
                 onClick={async () => {
                   if (!confirm("Supprimer ce sondage et tous ses votes ?")) return;
-                  const { error } = await (supabase as any).from("polls").delete().eq("id", pollId);
+                  const { error } = await supabase.from("polls").delete().eq("id", pollId);
                   if (error) toast.error("Suppression impossible : " + error.message);
                   else {
                     toast.success("Sondage supprimé.");

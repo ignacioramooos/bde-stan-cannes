@@ -1,3 +1,4 @@
+import { sanitizeRedirect } from "@/lib/redirect";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -11,8 +12,8 @@ import { reverifyStudentWithSheet } from "@/lib/roster-sheet.functions";
 export const Route = createFileRoute("/en-attente")({
   staticData: { sitemap: false },
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
-    const r = search["redirect"];
-    return typeof r === "string" && r.startsWith("/") && !r.startsWith("//") ? { redirect: r } : {};
+    const r = sanitizeRedirect(search["redirect"]);
+    return r ? { redirect: r } : {};
   },
   head: () => ({
     meta: [
@@ -54,9 +55,11 @@ function Pending() {
       await refresh();
       if (rev.matched || rev.approved) {
         toast.success("Compte validé automatiquement !");
-        void navigate({ to: nextTarget as any, replace: true });
+        void navigate({ to: nextTarget, replace: true });
       } else {
-        toast.message("Ton nom n'est pas encore sur la liste officielle. Le BDE va valider ton compte manuellement.");
+        toast.message(
+          "Ton nom n'est pas encore sur la liste officielle. Le BDE va valider ton compte manuellement.",
+        );
       }
     } finally {
       setChecking(false);
@@ -79,14 +82,18 @@ function Pending() {
             firstName={profile?.first_name}
             lastName={profile?.last_name}
             classTrack={profile?.class_track}
-            onMatched={() => void navigate({ to: nextTarget as any, replace: true })}
+            onMatched={() => void navigate({ to: nextTarget, replace: true })}
           />
         ) : null}
         <div className="flex flex-wrap gap-2">
           {access === "approved" ? (
-            <Button asChild><Link to={nextTarget as any}>Continuer vers la billetterie</Link></Button>
+            <Button asChild>
+              <Link to={nextTarget}>Continuer vers la billetterie</Link>
+            </Button>
           ) : access === "anonymous" ? (
-            <Button asChild><Link to="/connexion">Se connecter</Link></Button>
+            <Button asChild>
+              <Link to="/connexion">Se connecter</Link>
+            </Button>
           ) : (
             <>
               <Button variant="default" asChild>

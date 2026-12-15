@@ -71,7 +71,7 @@ function zlibStoredFallback(raw: Uint8Array): Uint8Array {
     out[pos++] = isLast;
     out[pos++] = len & 0xff;
     out[pos++] = (len >>> 8) & 0xff;
-    const nlen = (~len) & 0xffff;
+    const nlen = ~len & 0xffff;
     out[pos++] = nlen & 0xff;
     out[pos++] = (nlen >>> 8) & 0xff;
     out.set(raw.subarray(start, end), pos);

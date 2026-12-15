@@ -14,7 +14,10 @@ export const Route = createFileRoute("/reset-password")({
       { title: "Nouveau mot de passe · BDE Stan Cannes" },
       { name: "description", content: "Choisis un nouveau mot de passe pour ton compte élève." },
       { property: "og:title", content: "Nouveau mot de passe · BDE Stan Cannes" },
-      { property: "og:description", content: "Choisis un nouveau mot de passe pour ton compte élève." },
+      {
+        property: "og:description",
+        content: "Choisis un nouveau mot de passe pour ton compte élève.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -38,7 +41,17 @@ function Reset() {
           navigate({ to: "/connexion" });
         }}
       >
-        <div><Label htmlFor="np">Nouveau mot de passe</Label><Input id="np" type="password" minLength={8} required value={pw} onChange={(e) => setPw(e.target.value)} /></div>
+        <div>
+          <Label htmlFor="np">Nouveau mot de passe</Label>
+          <Input
+            id="np"
+            type="password"
+            minLength={8}
+            required
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+          />
+        </div>
         <Button type="submit">Enregistrer</Button>
       </form>
     </ModuleShell>

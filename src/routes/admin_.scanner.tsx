@@ -1,3 +1,4 @@
+import type { ScanResult } from "@/lib/door";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { classLabel } from "@/lib/afterclass-flow";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,7 +21,7 @@ import { SiteFooter, SiteHeader } from "@/components/bde/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { normalizeNameToken } from "@/lib/name-matching";
-import { parseScannedTicketId } from "@/lib/qr-crypto";
+import { extractQrToken, parseScannedTicketId } from "@/lib/qr-crypto";
 import { supabase } from "@/lib/supabase";
 import { TICKET_STATUS_LABEL, type EventRow, type TicketRow, type TierRow } from "@/lib/ticketing";
 
@@ -30,7 +31,10 @@ export const Route = createFileRoute("/admin_/scanner")({
   beforeLoad: async () => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/connexion", search: { redirect: "/admin/scanner" } });
-    const { data: isAdmin } = await (supabase as any).rpc("has_role", { _user_id: data.user.id, _role: "admin" });
+    const { data: isAdmin } = await supabase.rpc("has_role", {
+      _user_id: data.user.id,
+      _role: "admin",
+    });
     if (isAdmin !== true) throw redirect({ to: "/" });
   },
   head: () => ({
@@ -38,7 +42,10 @@ export const Route = createFileRoute("/admin_/scanner")({
       { title: "Scanner de billets · BDE Stan Cannes" },
       { name: "description", content: "Contrôle des billets QR à l'entrée des événements du BDE." },
       { property: "og:title", content: "Scanner de billets · BDE Stan Cannes" },
-      { property: "og:description", content: "Contrôle des billets QR à l'entrée des événements du BDE." },
+      {
+        property: "og:description",
+        content: "Contrôle des billets QR à l'entrée des événements du BDE.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -47,20 +54,7 @@ export const Route = createFileRoute("/admin_/scanner")({
   component: ScannerPage,
 });
 
-const db = supabase as any;
-
-type ScanResult = {
-  result: "valid" | "used" | "unpaid" | "invalid" | "expired" | "error";
-  ticket_id?: string;
-  name?: string;
-  class_track?: string;
-  tier?: string;
-  event?: string;
-  event_id?: string;
-  used_at?: string;
-  age?: number | null;
-  gender?: string | null;
-};
+const db = supabase;
 
 type RecentScan = ScanResult & { id: string; at: string };
 
@@ -116,7 +110,9 @@ function ResultIcon({ type }: { type: ScanResult["result"] }) {
 function playFeedbackTone(kind: ScanResult["result"], enabled: boolean) {
   if (!enabled || typeof window === "undefined") return;
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
@@ -227,7 +223,7 @@ function ScannerPage() {
   recordOutcomeRef.current = recordOutcome;
 
   useEffect(() => {
-    let scanner: any;
+    let scanner: import("html5-qrcode").Html5Qrcode | undefined;
     let stopped = false;
     (async () => {
       const { Html5Qrcode } = await import("html5-qrcode");
@@ -237,7 +233,8 @@ function ScannerPage() {
         await scanner.start(
           { facingMode: "environment" },
           { fps: 12, qrbox: { width: 250, height: 250 } },
-          async (text: string) => {
+          async (raw: string) => {
+            const text = extractQrToken(raw);
             if (busyRef.current) return;
             const nowMs = Date.now();
             const parsedId = parseScannedTicketId(text);
@@ -284,7 +281,9 @@ function ScannerPage() {
   }, [doorData, selectedEventId]);
 
   const stats = useMemo(() => {
-    const paidOrUsed = scopedTickets.filter((t) => t.status === "paid" || t.status === "used").length;
+    const paidOrUsed = scopedTickets.filter(
+      (t) => t.status === "paid" || t.status === "used",
+    ).length;
     const used = scopedTickets.filter((t) => t.status === "used").length;
     const reserved = scopedTickets.filter((t) => t.status === "reserved").length;
     return { paidOrUsed, used, reserved };
@@ -297,7 +296,10 @@ function ScannerPage() {
       const { data, error } = await db.rpc("admin_event_checkins", { _event: selectedEventId });
       if (error) throw error;
       return new Map<string, number | null>(
-        ((data ?? []) as { ticket_id: string; age: number | null }[]).map((r) => [r.ticket_id, r.age]),
+        ((data ?? []) as { ticket_id: string; age: number | null }[]).map((r) => [
+          r.ticket_id,
+          r.age,
+        ]),
       );
     },
   });
@@ -389,7 +391,11 @@ function ScannerPage() {
                 aria-label={soundOn ? "Couper le son du scanner" : "Activer le son du scanner"}
                 title={soundOn ? "Son activé" : "Son coupé"}
               >
-                {soundOn ? <Volume2 className="size-4" /> : <VolumeX className="size-4 text-slate-400" />}
+                {soundOn ? (
+                  <Volume2 className="size-4" />
+                ) : (
+                  <VolumeX className="size-4 text-slate-400" />
+                )}
               </button>
             </div>
           </div>
@@ -402,41 +408,57 @@ function ScannerPage() {
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <div className="size-52 rounded-2xl border-2 border-white/25" />
               </div>
-              {overlay ? (() => {
-                const minor = isMinor(overlay.age);
-                const ok = overlay.result === "valid";
-                const tone = ok
-                  ? minor
-                    ? "bg-yellow-400/95 text-slate-950"
-                    : "bg-emerald-500/95 text-white"
-                  : overlay.result === "expired" || overlay.result === "error"
-                    ? "bg-amber-500/95 text-slate-950"
-                    : "bg-rose-600/95 text-white";
-                return (
-                  <button
-                    type="button"
-                    onClick={() => setOverlay(null)}
-                    aria-label="Fermer le résultat"
-                    className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 p-5 text-center ${tone}`}
-                  >
-                    {minor ? (
-                      <span className="rounded-md bg-slate-950 px-3 py-1 font-mono-meta text-sm font-bold uppercase tracking-wider text-yellow-300">
-                        Mineur · {overlay.age} ans
-                      </span>
-                    ) : null}
-                    <span className="font-display text-3xl font-bold tracking-tight">{VIEW[overlay.result].title}</span>
-                    {overlay.name ? (
-                      <span className={`text-2xl font-bold ${minor ? "rounded bg-yellow-200 px-2" : ""}`}>{overlay.name}</span>
-                    ) : null}
-                    <span className="text-sm font-medium opacity-90">
-                      {[classLabel(overlay.class_track), overlay.age != null ? `${overlay.age} ans` : null, overlay.tier].filter(Boolean).join(" · ")}
-                    </span>
-                    {overlay.result === "used" && overlay.used_at ? (
-                      <span className="font-mono-meta text-xs">Déjà entré à {new Date(overlay.used_at).toLocaleTimeString("fr-FR")}</span>
-                    ) : null}
-                  </button>
-                );
-              })() : null}
+              {overlay
+                ? (() => {
+                    const minor = isMinor(overlay.age);
+                    const ok = overlay.result === "valid";
+                    const tone = ok
+                      ? minor
+                        ? "bg-yellow-400/95 text-slate-950"
+                        : "bg-emerald-500/95 text-white"
+                      : overlay.result === "expired" || overlay.result === "error"
+                        ? "bg-amber-500/95 text-slate-950"
+                        : "bg-rose-600/95 text-white";
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setOverlay(null)}
+                        aria-label="Fermer le résultat"
+                        className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 p-5 text-center ${tone}`}
+                      >
+                        {minor ? (
+                          <span className="rounded-md bg-slate-950 px-3 py-1 font-mono-meta text-sm font-bold uppercase tracking-wider text-yellow-300">
+                            Mineur · {overlay.age} ans
+                          </span>
+                        ) : null}
+                        <span className="font-display text-3xl font-bold tracking-tight">
+                          {VIEW[overlay.result].title}
+                        </span>
+                        {overlay.name ? (
+                          <span
+                            className={`text-2xl font-bold ${minor ? "rounded bg-yellow-200 px-2" : ""}`}
+                          >
+                            {overlay.name}
+                          </span>
+                        ) : null}
+                        <span className="text-sm font-medium opacity-90">
+                          {[
+                            classLabel(overlay.class_track),
+                            overlay.age != null ? `${overlay.age} ans` : null,
+                            overlay.tier,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                        {overlay.result === "used" && overlay.used_at ? (
+                          <span className="font-mono-meta text-xs">
+                            Déjà entré à {new Date(overlay.used_at).toLocaleTimeString("fr-FR")}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })()
+                : null}
             </div>
 
             {camError ? (
@@ -446,7 +468,8 @@ function ScannerPage() {
             ) : null}
 
             <p className="text-xs text-slate-400">
-              {sessionCount} scan(s) validé(s) sur cet appareil · Anti-double-scan actif (8s sur le même billet, instantané pour l'élève suivant).
+              {sessionCount} scan(s) validé(s) sur cet appareil · Anti-double-scan actif (8s sur le
+              même billet, instantané pour l'élève suivant).
             </p>
           </div>
 
@@ -456,18 +479,29 @@ function ScannerPage() {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     <ResultIcon type={result.result} />
-                    <p className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{v.title}</p>
+                    <p className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+                      {v.title}
+                    </p>
                   </div>
-                  <span className={`rounded-full px-2.5 py-0.5 font-mono-meta text-[11px] font-bold uppercase ${v.badge}`}>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-mono-meta text-[11px] font-bold uppercase ${v.badge}`}
+                  >
                     {result.result}
                   </span>
                 </div>
                 {result.name ? (
-                  <p className={`mt-4 text-2xl font-bold ${isMinor(result.age) ? "text-yellow-300" : "text-white"}`}>{result.name}{isMinor(result.age) ? ` · MINEUR (${result.age} ans)` : ""}</p>
+                  <p
+                    className={`mt-4 text-2xl font-bold ${isMinor(result.age) ? "text-yellow-300" : "text-white"}`}
+                  >
+                    {result.name}
+                    {isMinor(result.age) ? ` · MINEUR (${result.age} ans)` : ""}
+                  </p>
                 ) : null}
                 {[result.class_track, result.tier, result.event].filter(Boolean).length ? (
                   <p className="mt-1 text-sm font-medium text-white/85">
-                    {[classLabel(result.class_track), result.tier, result.event].filter(Boolean).join(" · ")}
+                    {[classLabel(result.class_track), result.tier, result.event]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 ) : null}
                 {result.result === "used" && result.used_at ? (
@@ -476,9 +510,7 @@ function ScannerPage() {
                   </p>
                 ) : null}
                 {result.result === "expired" ? (
-                  <p className="mt-2 text-xs text-amber-200">
-                    Ancien QR — ouvrir « Mes billets ».
-                  </p>
+                  <p className="mt-2 text-xs text-amber-200">Ancien QR — ouvrir « Mes billets ».</p>
                 ) : null}
               </div>
             ) : (
@@ -511,13 +543,30 @@ function ScannerPage() {
               {manualQuery.trim().length >= 2 ? (
                 <ul className="mt-3 max-h-60 divide-y divide-white/10 overflow-y-auto">
                   {manualMatches.length === 0 ? (
-                    <li className="py-3 text-xs text-slate-400">Aucun billet trouvé pour « {manualQuery} ».</li>
+                    <li className="py-3 text-xs text-slate-400">
+                      Aucun billet trouvé pour « {manualQuery} ».
+                    </li>
                   ) : (
                     manualMatches.map(({ tk, p, tier, full, age }) => (
-                      <li key={tk.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                      <li
+                        key={tk.id}
+                        className="flex items-center justify-between gap-3 py-2.5 text-xs"
+                      >
                         <div>
-                          <p className={`font-semibold ${isMinor(age) ? "text-yellow-300" : "text-white"}`}>
-                            {full}{isMinor(age) ? <span className="ml-1.5 rounded bg-yellow-400 px-1.5 text-[10px] font-bold text-slate-950">MINEUR {age}</span> : age != null ? <span className="text-slate-400"> · {age} ans</span> : null} {p?.class_track ? <span className="text-slate-400">· {classLabel(p.class_track)}</span> : null}
+                          <p
+                            className={`font-semibold ${isMinor(age) ? "text-yellow-300" : "text-white"}`}
+                          >
+                            {full}
+                            {isMinor(age) ? (
+                              <span className="ml-1.5 rounded bg-yellow-400 px-1.5 text-[10px] font-bold text-slate-950">
+                                MINEUR {age}
+                              </span>
+                            ) : age != null ? (
+                              <span className="text-slate-400"> · {age} ans</span>
+                            ) : null}{" "}
+                            {p?.class_track ? (
+                              <span className="text-slate-400">· {classLabel(p.class_track)}</span>
+                            ) : null}
                           </p>
                           <p className="text-slate-400">
                             {tier?.name ?? "Billet"} · {TICKET_STATUS_LABEL[tk.status]}
@@ -559,7 +608,10 @@ function ScannerPage() {
                 <p className="workspace-kicker mb-2.5 text-slate-400">Derniers passages</p>
                 <ul className="divide-y divide-white/10">
                   {history.map((item) => (
-                    <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-xs">
+                    <li
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 py-2 text-xs"
+                    >
                       <span className="truncate font-medium text-slate-200">
                         {item.name || VIEW[item.result].title}
                         {item.class_track ? ` · ${classLabel(item.class_track)}` : ""}
@@ -576,7 +628,9 @@ function ScannerPage() {
                         >
                           {item.result === "valid" ? "OK" : VIEW[item.result].title}
                         </span>
-                        <span className="font-mono-meta tabular-nums text-slate-500">{item.at}</span>
+                        <span className="font-mono-meta tabular-nums text-slate-500">
+                          {item.at}
+                        </span>
                       </span>
                     </li>
                   ))}

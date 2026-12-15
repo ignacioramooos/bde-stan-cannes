@@ -23,7 +23,7 @@ export const Route = createFileRoute("/admin")({
     if (!supabase) throw redirect({ to: "/connexion" });
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/connexion" });
-    const { data: isAdmin } = await (supabase as any).rpc("has_role", {
+    const { data: isAdmin } = await supabase.rpc("has_role", {
       _user_id: data.user.id,
       _role: "admin",
     });
@@ -56,7 +56,7 @@ const TABS = [
   ["formulaires", "Formulaires"],
   ["sondages", "Sondages"],
   ["billetterie", "Billetterie"],
-  ["entrees", "Entrées"],
+  ["entrees", "Entrées (live)"],
   ["boutique", "Boutique"],
   ["exports", "Exports"],
 ] as const;
@@ -68,16 +68,34 @@ function AdminPage() {
   return (
     <ModuleShell
       title="Espace BDE"
-      intro="Comptes, Olympiades, billetterie et boutique."
       aside={
-        <Link to="/admin/scanner" className="press inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-2xs hover:bg-primary/90">
+        <Link
+          to="/admin/scanner"
+          className="press inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-2xs hover:bg-primary/90"
+        >
           <ScanLine className="size-4" />
           Ouvrir le scanner
         </Link>
       }
     >
-      <Tabs value={tab} onValueChange={(v) => navigate({ search: { tab: v as Tab }, replace: true })} className="-mt-8">
-        <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0 [scrollbar-width:none]">
+      <Tabs
+        value={tab}
+        onValueChange={(v) => navigate({ search: { tab: v as Tab }, replace: true })}
+        className="min-w-0"
+      >
+        <select
+          aria-label="Rubrique du bureau"
+          className="h-11 w-full rounded-xl border px-3 bg-card font-medium sm:hidden"
+          value={tab}
+          onChange={(e) => void navigate({ search: { tab: e.target.value as Tab }, replace: true })}
+        >
+          {TABS.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <TabsList className="hidden sm:flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0 [scrollbar-width:none]">
           {TABS.map(([id, label]) => (
             <TabsTrigger
               key={id}
@@ -88,7 +106,7 @@ function AdminPage() {
             </TabsTrigger>
           ))}
         </TabsList>
-        <div className="pt-12">
+        <div className="pt-6">
           <TabsContent value="apercu" className="space-y-16">
             <AdminDashboard />
             <section>
@@ -96,14 +114,30 @@ function AdminPage() {
               <RadarChartWidget />
             </section>
           </TabsContent>
-          <TabsContent value="comptes"><AccountsManager /></TabsContent>
-          <TabsContent value="olympiades"><OlympiadesAdmin /></TabsContent>
-          <TabsContent value="formulaires"><FormsAdmin /></TabsContent>
-          <TabsContent value="sondages"><AdminPollManager /></TabsContent>
-          <TabsContent value="billetterie"><EventsAdmin /></TabsContent>
-          <TabsContent value="entrees"><CheckinsAdmin /></TabsContent>
-          <TabsContent value="boutique"><ShopAdmin /></TabsContent>
-          <TabsContent value="exports"><ExportManager /></TabsContent>
+          <TabsContent value="comptes">
+            <AccountsManager />
+          </TabsContent>
+          <TabsContent value="olympiades">
+            <OlympiadesAdmin />
+          </TabsContent>
+          <TabsContent value="formulaires">
+            <FormsAdmin />
+          </TabsContent>
+          <TabsContent value="sondages">
+            <AdminPollManager />
+          </TabsContent>
+          <TabsContent value="billetterie">
+            <EventsAdmin />
+          </TabsContent>
+          <TabsContent value="entrees">
+            <CheckinsAdmin />
+          </TabsContent>
+          <TabsContent value="boutique">
+            <ShopAdmin />
+          </TabsContent>
+          <TabsContent value="exports">
+            <ExportManager />
+          </TabsContent>
         </div>
       </Tabs>
     </ModuleShell>

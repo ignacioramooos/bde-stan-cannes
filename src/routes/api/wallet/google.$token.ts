@@ -6,7 +6,8 @@ export const Route = createFileRoute("/api/wallet/google/$token")({
   server: {
     handlers: {
       GET: async ({ request, params }) => {
-        if (!walletAvailability().google) return new Response("Google Wallet non configuré", { status: 503 });
+        if (!walletAvailability().google)
+          return new Response("Google Wallet non configuré", { status: 503 });
         const t = await loadWalletTicket(params.token.trim());
         if (!t) return new Response("Billet introuvable", { status: 404 });
         try {

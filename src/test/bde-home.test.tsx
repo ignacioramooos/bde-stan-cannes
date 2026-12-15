@@ -39,7 +39,6 @@ describe("BDE home & Olympiades 2A live system", () => {
       </QueryClientProvider>,
     );
 
-
     // Verifies absence of personal names in public UI
     expect(screen.queryByText(/yann|lenna|moreau|sassi/i)).toBeNull();
     expect(screen.queryByText(/command center/i)).toBeNull();
@@ -129,9 +128,7 @@ describe("BDE home & Olympiades 2A live system", () => {
       </QueryClientProvider>,
     );
 
-    expect(
-      screen.getByText(/Classement Général Inter-Filières/i),
-    ).toBeDefined();
+    expect(screen.getByText(/Classement Général Inter-Filières/i)).toBeDefined();
 
     // Switch to Foot tab
     fireEvent.click(screen.getByRole("button", { name: /Foot \(15h45 · 2 terrains\)/i }));
@@ -143,23 +140,13 @@ describe("BDE home & Olympiades 2A live system", () => {
     expect(screen.getAllByText(/18h35 – 19h00/i).length).toBeGreaterThan(0);
 
     // Switch to Volunteer form tab
-    fireEvent.click(
-      screen.getByRole("tab", { name: /Bénévoles 1A/i }),
-    );
-    expect(
-      screen.getByText(/Inscription Bénévoles & Arbitres/i),
-    ).toBeDefined();
-    expect(
-      screen.getByText(/Aucune connexion requise/i),
-    ).toBeDefined();
+    fireEvent.click(screen.getByRole("tab", { name: /Bénévoles 1A/i }));
+    expect(screen.getByText(/Inscription Bénévoles & Arbitres/i)).toBeDefined();
+    expect(screen.getByText(/Aucune connexion requise/i)).toBeDefined();
 
     // Switch to Captain 2A form tab
-    fireEvent.click(
-      screen.getByRole("tab", { name: /Inscription équipes/i }),
-    );
-    expect(
-      screen.getByText(/Feuille de Délégation 2A/i),
-    ).toBeDefined();
+    fireEvent.click(screen.getByRole("tab", { name: /Inscription équipes/i }));
+    expect(screen.getByText(/Feuille de Délégation 2A/i)).toBeDefined();
   });
 
   it("renders OlympiadesAdmin allowing admins to update match scores and download CSVs", () => {
@@ -169,12 +156,8 @@ describe("BDE home & Olympiades 2A live system", () => {
       </QueryClientProvider>,
     );
 
-    expect(
-      screen.getByText(/Gestion Live Olympiades 2A & Formulaires/i),
-    ).toBeDefined();
-    expect(
-      screen.getByText(/Télécharger CSV Bénévoles/i),
-    ).toBeDefined();
+    expect(screen.getByText(/Gestion Live Olympiades 2A & Formulaires/i)).toBeDefined();
+    expect(screen.getByText(/Télécharger CSV Bénévoles/i)).toBeDefined();
 
     const scoreInput = screen.getByLabelText("Score BL2 BK-01") as HTMLInputElement;
     fireEvent.change(scoreInput, { target: { value: "4" } });

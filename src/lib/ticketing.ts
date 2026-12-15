@@ -1,4 +1,17 @@
-import * as XLSX from "xlsx";
+import { CANNES_TZ } from "./cannes";
+export type PublicTicket = {
+  ticket_id: string;
+  status: "paid" | "used";
+  used_at: string | null;
+  token: string;
+  event_title: string;
+  event_starts_at: string;
+  event_location: string | null;
+  tier_name: string;
+  price_cents: number;
+  holder_name: string | null;
+  class_track: string | null;
+};
 
 export type EventRow = {
   id: string;
@@ -21,9 +34,14 @@ export type TierRow = {
   position: number;
   eligibility?: TierEligibility;
 };
+/** The bureau creates complimentary invitations separately from self-service bookings. */
+export function publicTier(tier: TierRow) {
+  return !(tier.price_cents === 0 && /^invitation\s+bureau\s+bde$/i.test(tier.name.trim()));
+}
 export type TicketStatus = "reserved" | "paid" | "used" | "cancelled";
 export type PaymentMethod = "online" | "cash" | "free";
 export type TicketRow = {
+  test_only?: boolean;
   id: string;
   event_id: string;
   tier_id: string;
@@ -54,7 +72,8 @@ export type HoodieProduct = {
   nickname_max: number;
   active: boolean;
 };
-export type OrderStatus = "pending_payment" | "paid" | "production" | "ready" | "collected" | "cancelled";
+export type OrderStatus =
+  "pending_payment" | "paid" | "production" | "ready" | "collected" | "cancelled";
 export type HoodieOrderRow = {
   id: string;
   product_id: string;
@@ -100,7 +119,8 @@ export function validateNickname(value: string, max: number): string | null {
   const v = value.trim();
   if (!v) return null;
   if (v.length > max) return `${max} caractères maximum.`;
-  if (!NICKNAME_RE.test(v)) return "Lettres, chiffres, espaces, point, apostrophe et tiret uniquement.";
+  if (!NICKNAME_RE.test(v))
+    return "Lettres, chiffres, espaces, point, apostrophe et tiret uniquement.";
   return null;
 }
 
@@ -110,7 +130,12 @@ export const TIER_ELIGIBILITY_LABEL: Record<TierEligibility, string> = {
   non_adherent: "Non-adhérents uniquement",
 };
 
-export type TierAvailability = { open: boolean; reason?: string; left: number | null; eligible: boolean };
+export type TierAvailability = {
+  open: boolean;
+  reason?: string;
+  left: number | null;
+  eligible: boolean;
+};
 export function tierAvailability(
   tier: TierRow,
   event: EventRow,
@@ -129,16 +154,22 @@ export function tierAvailability(
           ? isAdherent === true
           : isAdherent === false;
 
-  if (new Date(event.starts_at) < now) return { open: false, reason: "Événement passé", left: 0, eligible };
-  if (tier.sales_end && new Date(tier.sales_end) < now) return { open: false, reason: "Ventes closes", left: 0, eligible };
+  if (new Date(event.starts_at) < now)
+    return { open: false, reason: "Événement passé", left: 0, eligible };
+  if (tier.sales_end && new Date(tier.sales_end) < now)
+    return { open: false, reason: "Ventes closes", left: 0, eligible };
   const eventLeft = event.capacity == null ? null : event.capacity - eventTaken;
   const tierLeft = tier.quota == null ? null : tier.quota - tierTaken;
-  const left = eventLeft == null ? tierLeft : tierLeft == null ? eventLeft : Math.min(eventLeft, tierLeft);
+  const left =
+    eventLeft == null ? tierLeft : tierLeft == null ? eventLeft : Math.min(eventLeft, tierLeft);
   if (left != null && left <= 0) return { open: false, reason: "Complet", left: 0, eligible };
   if (!eligible) {
     return {
       open: false,
-      reason: elig === "adherent" ? "Réservé aux adhérents BDE" : "Tu bénéficies déjà du tarif Adhérent BDE",
+      reason:
+        elig === "adherent"
+          ? "Réservé aux adhérents BDE"
+          : "Tu bénéficies déjà du tarif Adhérent BDE",
       left,
       eligible: false,
     };
@@ -163,13 +194,15 @@ export function ticketError(message: string) {
 
 /** Lit un xlsx/csv et renvoie les emails trouvés dans une colonne « email »/« mail ». */
 export async function readPaidEmails(file: File): Promise<Set<string>> {
+  const XLSX = await import("xlsx");
   const wb = XLSX.read(await file.arrayBuffer());
   const out = new Set<string>();
   for (const name of wb.SheetNames) {
     const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[name]!);
     for (const row of rows)
       for (const [k, v] of Object.entries(row))
-        if (/mail/i.test(k) && typeof v === "string" && v.includes("@")) out.add(v.trim().toLowerCase());
+        if (/mail/i.test(k) && typeof v === "string" && v.includes("@"))
+          out.add(v.trim().toLowerCase());
   }
   return out;
 }
@@ -181,7 +214,7 @@ export function formatEventDate(iso: string, endsAt?: string | null) {
     month: "long",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: "Europe/Paris",
+    timeZone: CANNES_TZ,
   });
   if (!endsAt) return base;
   const endDate = new Date(endsAt);
@@ -189,7 +222,7 @@ export function formatEventDate(iso: string, endsAt?: string | null) {
   const endTime = endDate.toLocaleTimeString("fr-FR", {
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: "Europe/Paris",
+    timeZone: CANNES_TZ,
   });
   return `${base} – ${endTime}`;
 }

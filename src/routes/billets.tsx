@@ -1,3 +1,4 @@
+import { classLabel } from "@/lib/afterclass-flow";
 import { WalletButtons } from "@/components/bde/WalletButtons";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -5,7 +6,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { playClick } from "@/lib/minor";
 import { toast } from "sonner";
-import { CheckCircle2, Download, Loader2, Mail, Maximize2, ShieldCheck, WifiOff } from "lucide-react";
+import {
+  CheckCircle2,
+  Download,
+  Loader2,
+  Mail,
+  Maximize2,
+  ShieldCheck,
+  WifiOff,
+} from "lucide-react";
 import { ModuleShell } from "@/components/bde/ModuleShell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -20,10 +29,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { PreCheckoutDialog, type PreCheckoutTarget } from "@/components/bde/PreCheckoutDialog";
 import { confirmTicketPayment } from "@/lib/helloasso.functions";
-import {
-  ensureMyTicketConfirmationEmail,
-  resendMyTicketEmail,
-} from "@/lib/ticket-email.functions";
+import { ensureMyTicketConfirmationEmail, resendMyTicketEmail } from "@/lib/ticket-email.functions";
 import {
   formatEventDate,
   formatPrice,
@@ -45,7 +51,10 @@ export const Route = createFileRoute("/billets")({
       { title: "Mes billets · BDE Stan Cannes" },
       { name: "description", content: "Tes billets QR pour les événements du BDE Stan Cannes." },
       { property: "og:title", content: "Mes billets · BDE Stan Cannes" },
-      { property: "og:description", content: "Tes billets QR pour les événements du BDE Stan Cannes." },
+      {
+        property: "og:description",
+        content: "Tes billets QR pour les événements du BDE Stan Cannes.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -54,12 +63,12 @@ export const Route = createFileRoute("/billets")({
   component: TicketsPage,
 });
 
-const db = supabase as any;
+const db = supabase;
 type Full = TicketRow & { events: EventRow; ticket_tiers: TierRow };
 
 const STATUS_BADGE: Record<TicketRow["status"], string> = {
-  paid: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
-  reserved: "bg-amber-500/12 text-amber-700 dark:text-amber-300",
+  paid: "bg-emerald-100 text-emerald-900",
+  reserved: "bg-amber-100 text-amber-900",
   used: "bg-muted text-muted-foreground",
   cancelled: "bg-destructive/12 text-destructive",
 };
@@ -67,7 +76,12 @@ const STATUS_BADGE: Record<TicketRow["status"], string> = {
 function TicketsPage() {
   const { session, profile } = useAuth();
   const qc = useQueryClient();
-  const { data = [], isLoading } = useQuery<Full[]>({
+  const {
+    data = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<Full[]>({
     queryKey: ["my_tickets_full", session?.user.id],
     enabled: !!session,
     queryFn: async () => {
@@ -147,7 +161,12 @@ function TicketsPage() {
       .channel(`my-tickets-${session.user.id}`)
       .on(
         "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "tickets", filter: `user_id=eq.${session.user.id}` },
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "tickets",
+          filter: `user_id=eq.${session.user.id}`,
+        },
         () => void qc.invalidateQueries({ queryKey: ["my_tickets_full"] }),
       )
       .subscribe();
@@ -159,7 +178,8 @@ function TicketsPage() {
     if (!session) return;
     const q = new URLSearchParams(window.location.search);
     const ticket = q.get("ticket");
-    if (q.get("paiement") === "erreur") toast.error("Paiement annulé ou refusé. Ton billet reste bloqué quelques minutes.");
+    if (q.get("paiement") === "erreur")
+      toast.error("Paiement annulé ou refusé. Ton billet reste bloqué quelques minutes.");
     if (q.get("paiement") !== "ok" || !ticket) return;
     window.history.replaceState(null, "", "/billets");
     setConfirming(true);
@@ -186,7 +206,9 @@ function TicketsPage() {
         }
         if (r.status === "refund") {
           setConfirming(false);
-          return void toast.error("Paiement reçu mais place indisponible : contacte le BDE pour un remboursement.");
+          return void toast.error(
+            "Paiement reçu mais place indisponible : contacte le BDE pour un remboursement.",
+          );
         }
       } catch {
         /* on réessaie */
@@ -213,7 +235,7 @@ function TicketsPage() {
 
   const holderLabel = [
     [profile?.first_name, profile?.last_name].filter(Boolean).join(" "),
-    profile?.class_track,
+    classLabel(profile?.class_track),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -221,11 +243,10 @@ function TicketsPage() {
   return (
     <ModuleShell
       title="Mes billets"
-      intro="Présente ce QR code à l'entrée (luminosité au maximum). Tu peux aussi l'enregistrer en photo ou l'ouvrir depuis ton e-mail sans te connecter."
       aside={
-        <Button asChild variant="outline" className="press rounded-full bg-card">
-          <Link to="/evenements">Voir les soirées</Link>
-        </Button>
+        data.length ? (
+          <span className="text-sm text-muted-foreground">Touche ton QR pour l’agrandir.</span>
+        ) : undefined
       }
     >
       {confirming ? (
@@ -243,7 +264,9 @@ function TicketsPage() {
         >
           <ShieldCheck className="size-20" />
           <span className="font-display text-4xl font-bold">Billet scanné avec succès</span>
-          <span className="font-mono-meta text-lg">{new Date(scannedAt).toLocaleTimeString("fr-FR")}</span>
+          <span className="font-mono-meta text-lg">
+            {new Date(scannedAt).toLocaleTimeString("fr-FR")}
+          </span>
           <span className="text-sm opacity-90">Bonne soirée !</span>
         </button>
       ) : null}
@@ -252,7 +275,15 @@ function TicketsPage() {
           <div className="h-80 animate-pulse rounded-2xl bg-muted" />
         </div>
       ) : null}
-      {!isLoading && !data.length ? (
+      {isError && (
+        <p role="alert">
+          Billets indisponibles.{" "}
+          <button className="underline" onClick={() => void refetch()}>
+            Réessayer
+          </button>
+        </p>
+      )}
+      {session && !isError && !isLoading && !data.length ? (
         <div className="rounded-2xl border border-border/80 bg-card px-6 py-10 text-sm text-muted-foreground">
           Aucun billet pour le moment.{" "}
           <Link to="/evenements" className="font-medium text-primary hover:underline">
@@ -260,38 +291,44 @@ function TicketsPage() {
           </Link>
         </div>
       ) : null}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className={data.length === 1 ? "mx-auto max-w-lg" : "grid gap-6 md:grid-cols-2"}>
         {data.map((t) => (
           <article
             key={t.id}
-            className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs"
+            className="overflow-hidden rounded-2xl border border-border bg-card shadow-2xs"
           >
-            <div className="p-6">
-              <div className="flex items-start justify-between gap-3">
+            <div className="bg-foreground text-background p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-mono-meta text-xs tabular-nums text-muted-foreground">
+                  <p className="font-mono-meta text-xs tabular-nums text-background/80">
                     {formatEventDate(t.events.starts_at, afterclassEndsAt(t.events))}
                   </p>
-                  <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-foreground">
+                  <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-background">
                     {t.events.title}
                   </h2>
                 </div>
-                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_BADGE[t.status]}`}>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_BADGE[t.status]}`}
+                >
                   {t.status === "reserved" && t.payment_method === "cash"
                     ? "Espèces en attente"
-                    : TICKET_STATUS_LABEL[t.status]}
+                    : t.status === "used"
+                      ? "Déjà scanné"
+                      : TICKET_STATUS_LABEL[t.status]}
                 </span>
               </div>
-              <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-background/80">
                 {holderLabel ? (
                   <>
-                    <span className="font-semibold text-foreground">{holderLabel}</span>
+                    <span className="font-semibold text-background">{holderLabel}</span>
                     <span>·</span>
                   </>
                 ) : null}
-                <span className="font-medium text-foreground">{t.ticket_tiers.name}</span>
+                <span className="font-medium text-background">{t.ticket_tiers.name}</span>
                 <span>·</span>
-                <span className="font-mono-meta tabular-nums">{formatPrice(t.ticket_tiers.price_cents)}</span>
+                <span className="font-mono-meta tabular-nums">
+                  {formatPrice(t.ticket_tiers.price_cents)}
+                </span>
                 {t.events.location ? (
                   <>
                     <span>·</span>
@@ -302,8 +339,14 @@ function TicketsPage() {
             </div>
 
             <div className="relative border-t border-dashed border-border">
-              <span className="absolute -left-2.5 -top-2.5 size-5 rounded-full border border-border/80 bg-background" aria-hidden="true" />
-              <span className="absolute -right-2.5 -top-2.5 size-5 rounded-full border border-border/80 bg-background" aria-hidden="true" />
+              <span
+                className="absolute -left-2.5 -top-2.5 size-5 rounded-full border border-border/80 bg-background"
+                aria-hidden="true"
+              />
+              <span
+                className="absolute -right-2.5 -top-2.5 size-5 rounded-full border border-border/80 bg-background"
+                aria-hidden="true"
+              />
             </div>
 
             <div className="p-6">
@@ -341,7 +384,12 @@ function TicketsPage() {
                       ? `Finalement payer en ligne (${formatPrice(t.ticket_tiers.price_cents)})`
                       : `Payer ${formatPrice(t.ticket_tiers.price_cents)}`}
                   </Button>
-                  <Button size="sm" variant="outline" className="press rounded-full" onClick={() => cancel(t.id)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="press rounded-full"
+                    onClick={() => cancel(t.id)}
+                  >
                     Annuler la réservation
                   </Button>
                 </div>
@@ -350,7 +398,8 @@ function TicketsPage() {
                 <div className="flex items-center gap-2.5 rounded-xl bg-muted/60 p-3.5 text-xs text-muted-foreground">
                   <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
                   <span>
-                    Entrée validée{t.used_at ? ` le ${new Date(t.used_at).toLocaleString("fr-FR")}` : ""}.
+                    Entrée validée
+                    {t.used_at ? ` le ${new Date(t.used_at).toLocaleString("fr-FR")}` : ""}.
                   </span>
                 </div>
               ) : null}
@@ -358,6 +407,13 @@ function TicketsPage() {
           </article>
         ))}
       </div>
+      {!!data.length && (
+        <div className="text-center">
+          <Link to="/evenements" className="inline-flex p-3 font-bold underline underline-offset-4">
+            Voir les prochaines soirées
+          </Link>
+        </div>
+      )}
       <PreCheckoutDialog
         target={preCheckout}
         accessToken={session?.access_token}
@@ -450,7 +506,11 @@ function StaticQr({
           aria-label="Agrandir le QR code en plein écran"
         >
           {src ? (
-            <img src={src} alt="QR code du billet" className="size-56 [image-rendering:pixelated]" />
+            <img
+              src={src}
+              alt="QR code du billet"
+              className="size-56 [image-rendering:pixelated]"
+            />
           ) : (
             <div className="size-56 animate-pulse rounded-xl bg-slate-100" />
           )}
@@ -515,7 +575,7 @@ function StaticQr({
       </div>
 
       <Dialog open={fullscreen} onOpenChange={setFullscreen}>
-        <DialogContent className="max-w-sm bg-white text-slate-950">
+        <DialogContent aria-describedby={undefined} className="max-w-sm bg-white text-slate-950">
           <DialogHeader>
             <DialogTitle className="text-center text-base font-semibold text-slate-950">
               {eventTitle}
@@ -523,7 +583,11 @@ function StaticQr({
           </DialogHeader>
           <div className="flex flex-col items-center py-3">
             {src ? (
-              <img src={src} alt="QR code plein écran" className="size-72 [image-rendering:pixelated]" />
+              <img
+                src={src}
+                alt="QR code plein écran"
+                className="aspect-square h-auto w-full max-w-72 [image-rendering:pixelated]"
+              />
             ) : null}
             {holderLabel ? (
               <p className="mt-3 text-center text-sm font-semibold text-slate-900">{holderLabel}</p>

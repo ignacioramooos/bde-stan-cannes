@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { classLabel } from "@/lib/afterclass-flow";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Search } from "lucide-react";
@@ -6,48 +6,63 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/lib/supabase";
 import { downloadCsv } from "@/lib/admin-exports";
+import { doorFilters, filterEntries, doorSummary, type DoorFilter } from "@/lib/door";
 import { isMinor } from "@/lib/minor";
 
-const db = supabase as any;
-
-type Row = {
-  ticket_id: string;
-  status: string;
-  name: string | null;
-  class_track: string | null;
-  age: number | null;
-  gender: string | null;
-  adherent: boolean | null;
-  tier: string | null;
-  price_cents: number | null;
-  paid_at: string | null;
-  used_at: string | null;
-  scanned_by: string | null;
-  method: string | null;
-};
-
+import { cannesDate } from "@/lib/cannes";
+import type { CheckinRow as Row } from "@/lib/door";
+const db = supabase;
+const clock = (d: string | number) =>
+  cannesDate(d, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const fmt = (d: string | null) =>
-  d ? new Date(d).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
+  d
+    ? cannesDate(d, {
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "";
 
 export function CheckinsAdmin() {
   const qc = useQueryClient();
   const [eventId, setEventId] = useState("");
   const [q, setQ] = useState("");
-  const [onlyEntered, setOnlyEntered] = useState(true);
+  const [filter, setFilter] = useState<DoorFilter>("used");
 
-  const { data: events = [] } = useQuery<{ id: string; title: string; starts_at: string }[]>({
+  const {
+    data: events = [],
+    error: listError,
+    refetch: retryEvents,
+  } = useQuery<{ id: string; title: string; starts_at: string }[]>({
     queryKey: ["checkin_events"],
-    queryFn: async () => (await db.from("events").select("id,title,starts_at").order("starts_at", { ascending: false })).data ?? [],
+    queryFn: async () => {
+      const { data, error } = await db
+        .from("events")
+        .select("id,title,starts_at")
+        .order("starts_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
   });
   useEffect(() => {
     if (!eventId && events.length) {
-      const next = [...events].reverse().find((e) => new Date(e.starts_at).getTime() >= Date.now() - 36 * 3600e3);
+      const next = [...events]
+        .reverse()
+        .find((e) => new Date(e.starts_at).getTime() >= Date.now() - 36 * 3600e3);
       const pick = next ?? events[0];
       if (pick) setEventId(pick.id);
     }
   }, [events, eventId]);
 
-  const { data: rows = [], isLoading } = useQuery<Row[]>({
+  const {
+    data: rows = [],
+    isLoading,
+    isError,
+    dataUpdatedAt,
+    refetch,
+  } = useQuery<Row[]>({
     queryKey: ["checkins", eventId],
     enabled: !!eventId,
     queryFn: async () => {
@@ -62,20 +77,28 @@ export function CheckinsAdmin() {
     if (!eventId) return;
     const ch = db
       .channel(`checkins-${eventId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "tickets", filter: `event_id=eq.${eventId}` }, () =>
-        void qc.invalidateQueries({ queryKey: ["checkins", eventId] }),
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "tickets", filter: `event_id=eq.${eventId}` },
+        () => void qc.invalidateQueries({ queryKey: ["checkins", eventId] }),
       )
       .subscribe();
     return () => void db.removeChannel(ch);
   }, [eventId, qc]);
 
   const entered = rows.filter((r) => r.status === "used");
-  const paid = rows.filter((r) => r.status === "paid" || r.status === "used");
   const minorsIn = entered.filter((r) => isMinor(r.age)).length;
-  const shown = useMemo(() => {
-    const n = q.trim().toLowerCase();
-    return (onlyEntered ? entered : rows).filter((r) => !n || `${r.name} ${r.class_track}`.toLowerCase().includes(n));
-  }, [rows, entered, q, onlyEntered]);
+  const shown = filterEntries(rows, filter, q);
+  const counts = doorSummary(rows, dataUpdatedAt);
+  if (listError)
+    return (
+      <p role="alert">
+        Impossible de charger la liste des événements.{" "}
+        <button className="underline" onClick={() => void retryEvents()}>
+          Réessayer
+        </button>
+      </p>
+    );
 
   function exportCsv() {
     const ev = events.find((e) => e.id === eventId);
@@ -85,9 +108,9 @@ export function CheckinsAdmin() {
         Nom: r.name ?? "",
         Classe: classLabel(r.class_track),
         Âge: r.age ?? "",
-        Mineur: isMinor(r.age) ? "oui" : "non",
+        Mineur: r.age == null ? "À vérifier" : isMinor(r.age) ? "Oui" : "Non",
         Genre: r.gender ?? "",
-        Adhérent: r.adherent ? "oui" : "non",
+        Adhérent: r.class_track !== "EXT" && r.adherent ? "Oui" : "Non",
         Tarif: r.tier ?? "",
         Prix: r.price_cents != null ? r.price_cents / 100 : "",
         Statut: r.status === "used" ? "entré" : r.status === "paid" ? "payé" : "réservé",
@@ -105,40 +128,128 @@ export function CheckinsAdmin() {
           aria-label="Événement"
           value={eventId}
           onChange={(e) => setEventId(e.target.value)}
-          className="h-9 rounded-md border border-border bg-card px-3 text-sm"
+          className="min-h-11 w-full sm:w-auto max-w-full rounded-md border border-border bg-card px-3 text-sm"
         >
           {events.map((e) => (
-            <option key={e.id} value={e.id}>{e.title}</option>
+            <option key={e.id} value={e.id}>
+              {e.title}
+            </option>
           ))}
         </select>
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un nom" className="pl-9" />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            aria-label="Nom ou classe"
+            placeholder="Nom ou classe"
+            className="pl-9"
+          />
         </div>
-        <label className="inline-flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={onlyEntered} onChange={(e) => setOnlyEntered(e.target.checked)} /> Entrés seulement
-        </label>
         <Button variant="outline" onClick={exportCsv} disabled={!shown.length}>
           <Download className="size-4" /> CSV
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-6 border-y border-border py-3 font-mono-meta text-sm tabular-nums">
-        <span>Entrés <b>{entered.length}</b></span>
-        <span>Payés <b>{paid.length}</b></span>
-        <span>Restants <b>{paid.length - entered.length}</b></span>
-        <span className={minorsIn ? "rounded bg-yellow-300 px-2 text-slate-950" : ""}>Mineurs entrés <b>{minorsIn}</b></span>
-        <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span className="size-2 animate-pulse rounded-full bg-emerald-500" /> En direct
-        </span>
+      {isError && (
+        <p role="alert" className="text-destructive">
+          Actualisation impossible.{" "}
+          <button className="underline" onClick={() => void refetch()}>
+            Réessayer
+          </button>
+        </p>
+      )}
+      {dataUpdatedAt > 0 && (
+        <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+          <div className="grid grid-cols-2 gap-5 sm:flex sm:flex-wrap">
+            {[
+              [counts.arrived + " / " + counts.total, "Entrés"],
+              [counts.expected, "Payés à venir"],
+              [counts.recent, "Entrées (15 min)"],
+              [minorsIn, "Mineurs entrés"],
+            ].map(([value, label]) => (
+              <div
+                key={label}
+                className={
+                  label === "Mineurs entrés" && minorsIn > 0
+                    ? "rounded-lg bg-yellow-300 px-2 text-slate-950"
+                    : ""
+                }
+              >
+                <b className="block text-2xl tabular-nums">{value}</b>
+                <span className="text-sm">{label}</span>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="press inline-flex items-center gap-2 col-span-2 text-sm sm:ml-auto hover:underline"
+            >
+              {!isError && (
+                <span className="size-2 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
+              )}{" "}
+              Relevé à {clock(dataUpdatedAt)}
+            </button>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full bg-primary"
+              style={{ width: (100 * counts.arrived) / Math.max(1, counts.total) + "%" }}
+            />
+          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {doorFilters.map(([value, label]) => (
+          <button
+            key={value}
+            className="press rounded-full border bg-card text-sm px-3 py-2 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            aria-pressed={filter === value}
+            onClick={() => setFilter(value)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-
+      <ul className="divide-y md:hidden">
+        {shown.map((r) => (
+          <li
+            key={r.ticket_id}
+            className={
+              isMinor(r.age) ? "bg-yellow-100 dark:bg-yellow-400/20 p-3 text-sm" : "p-3 text-sm"
+            }
+          >
+            <div className="flex flex-wrap justify-between gap-2">
+              <b>{[r.name || "—", classLabel(r.class_track)].filter(Boolean).join(" · ")}</b>
+              <span>
+                {r.status === "used" ? fmt(r.used_at) : r.status === "paid" ? "Payé" : "Réservé"}
+              </span>
+            </div>
+            {isMinor(r.age) && <strong className="bg-yellow-300 text-slate-950">Mineur · </strong>}
+            {r.age != null && r.age + " ans · "}
+            {r.tier}
+            {r.scanned_by && " · " + r.scanned_by}
+          </li>
+        ))}
+      </ul>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+        <table className="hidden md:table w-full min-w-[760px] text-sm">
+          <thead className="text-left text-xs text-muted-foreground">
             <tr>
-              {["Heure", "Nom", "Classe", "Âge", "Genre", "Adhérent", "Tarif", "Scanné par", "Méthode"].map((h) => (
-                <th key={h} className="border-b border-border px-2 py-2 font-medium">{h}</th>
+              {[
+                "Heure",
+                "Nom",
+                "Classe",
+                "Âge",
+                "Genre",
+                "Adhérent",
+                "Tarif",
+                "Scanné par",
+                "Méthode",
+              ].map((h) => (
+                <th key={h} className="border-b border-border px-2 py-2 font-medium">
+                  {h}
+                </th>
               ))}
             </tr>
           </thead>
@@ -146,30 +257,46 @@ export function CheckinsAdmin() {
             {shown.map((r) => {
               const minor = isMinor(r.age);
               return (
-                <tr key={r.ticket_id} className={minor ? "bg-yellow-100 dark:bg-yellow-400/20" : ""}>
+                <tr
+                  key={r.ticket_id}
+                  className={minor ? "bg-yellow-100 dark:bg-yellow-400/20" : ""}
+                >
                   <td className="border-b border-border px-2 py-2 font-mono-meta tabular-nums">
-                    {r.used_at ? new Date(r.used_at).toLocaleTimeString("fr-FR") : "—"}
+                    {r.used_at ? clock(r.used_at) : r.status === "paid" ? "Payé" : "Réservé"}
                   </td>
                   <td className="border-b border-border px-2 py-2 font-semibold">
-                    <span className={minor ? "rounded bg-yellow-300 px-1.5 text-slate-950" : ""}>{r.name || "—"}</span>
-                    {minor ? <span className="ml-2 text-[10px] font-bold uppercase text-yellow-700">Mineur</span> : null}
+                    <span className={minor ? "rounded bg-yellow-300 px-1.5 text-slate-950" : ""}>
+                      {r.name || "—"}
+                    </span>
+                    {minor ? (
+                      <span className="ml-2 text-[10px] font-bold uppercase text-yellow-700">
+                        Mineur
+                      </span>
+                    ) : null}
                   </td>
                   <td className="border-b border-border px-2 py-2">{classLabel(r.class_track)}</td>
                   <td className="border-b border-border px-2 py-2 tabular-nums">{r.age ?? "?"}</td>
                   <td className="border-b border-border px-2 py-2">{r.gender ?? ""}</td>
-                  <td className="border-b border-border px-2 py-2">{r.adherent ? "Oui" : "Non"}</td>
                   <td className="border-b border-border px-2 py-2">
-                    {r.tier ?? ""}{r.price_cents != null ? ` · ${r.price_cents / 100} €` : ""}
+                    {r.class_track !== "EXT" && r.adherent ? "Oui" : "Non"}
+                  </td>
+                  <td className="border-b border-border px-2 py-2">
+                    {r.tier ?? ""}
+                    {r.price_cents != null ? ` · ${r.price_cents / 100} €` : ""}
                   </td>
                   <td className="border-b border-border px-2 py-2">{r.scanned_by ?? ""}</td>
-                  <td className="border-b border-border px-2 py-2">{r.method === "manual" ? "Manuel" : r.method === "qr" ? "QR" : ""}</td>
+                  <td className="border-b border-border px-2 py-2">
+                    {r.method === "manual" ? "Manuel" : r.method === "qr" ? "QR" : ""}
+                  </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-        {!isLoading && !shown.length ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Personne n'est encore entré.</p>
+        {!isLoading && !isError && !shown.length ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Aucun billet ne correspond à ce filtre.
+          </p>
         ) : null}
       </div>
     </section>

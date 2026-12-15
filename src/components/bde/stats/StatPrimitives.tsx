@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 
 /** Number that counts up once when it enters the viewport. Respects reduced motion. */
-export function CountUp({ value, suffix = "", decimals = 0 }: { value: number; suffix?: string | undefined; decimals?: number | undefined }) {
+export function CountUp({
+  value,
+  suffix = "",
+  decimals = 0,
+}: {
+  value: number;
+  suffix?: string | undefined;
+  decimals?: number | undefined;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const [shown, setShown] = useState(value);
   useEffect(() => {
@@ -31,7 +39,10 @@ export function CountUp({ value, suffix = "", decimals = 0 }: { value: number; s
   }, [value]);
   return (
     <span ref={ref} className="tabular-nums">
-      {shown.toLocaleString("fr-FR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}
+      {shown.toLocaleString("fr-FR", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      })}
       {suffix}
     </span>
   );
@@ -54,7 +65,11 @@ export function Figure({
   return (
     <div>
       <div className="font-heading text-4xl font-semibold leading-none tracking-[-0.03em] text-foreground sm:text-6xl">
-        {value === null ? <span className="text-muted-foreground">—</span> : <CountUp value={value} suffix={suffix} decimals={decimals} />}
+        {value === null ? (
+          <span className="text-muted-foreground">—</span>
+        ) : (
+          <CountUp value={value} suffix={suffix} decimals={decimals} />
+        )}
       </div>
       <div className="mt-3 text-base text-foreground">{label}</div>
       {note ? <div className="mt-1 text-sm text-muted-foreground">{note}</div> : null}
@@ -78,15 +93,23 @@ export function Bars({
   return (
     <ul className="space-y-3">
       {rows.map((r, i) => (
-        <li key={r.label} className="grid grid-cols-[minmax(6rem,13rem)_1fr_auto] items-center gap-4">
+        <li
+          key={r.label}
+          className="grid grid-cols-[minmax(6rem,13rem)_1fr_auto] items-center gap-4"
+        >
           <span className="truncate text-sm text-foreground">{r.label}</span>
           <span className="h-2.5 overflow-hidden rounded-full bg-muted">
             <span
               className={`stat-bar block h-full rounded-full ${highlightFirst && i === 0 ? "bg-primary" : "bg-foreground/70"}`}
-              style={{ width: `${Math.max(2, (r.value / top) * 100)}%`, animationDelay: `${i * 60}ms` }}
+              style={{
+                width: `${Math.max(2, (r.value / top) * 100)}%`,
+                animationDelay: `${i * 60}ms`,
+              }}
             />
           </span>
-          <span className="w-14 text-right text-sm font-medium tabular-nums text-foreground">{format(r.value)}</span>
+          <span className="w-14 text-right text-sm font-medium tabular-nums text-foreground">
+            {format(r.value)}
+          </span>
         </li>
       ))}
     </ul>

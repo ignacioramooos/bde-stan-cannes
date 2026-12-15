@@ -1,10 +1,5 @@
 export type BentoBlockId =
-  | "olympiades"
-  | "afterclass"
-  | "poll"
-  | "next_event"
-  | "wellbeing"
-  | "reperes";
+  "olympiades" | "afterclass" | "poll" | "next_event" | "wellbeing" | "reperes";
 
 export interface BentoBlockConfig {
   id: BentoBlockId;
@@ -27,7 +22,8 @@ export const DEFAULT_BENTO_BLOCK_CONFIGS: Record<BentoBlockId, BentoBlockConfig>
     label: "Olympiades 2e Année & Événements",
     priority: 100,
     column: "main",
-    description: "Scores en direct, planning et inscriptions Bénévoles 1A / Capitaines 2A (facultatif).",
+    description:
+      "Scores en direct, planning et inscriptions Bénévoles 1A / Capitaines 2A (facultatif).",
   },
   next_event: {
     id: "next_event",
@@ -59,8 +55,6 @@ export const DEFAULT_BENTO_BLOCK_CONFIGS: Record<BentoBlockId, BentoBlockConfig>
   },
 };
 
-export function sortBlocksByPriority<T extends { priority: number }>(
-  blocks: T[],
-): T[] {
+export function sortBlocksByPriority<T extends { priority: number }>(blocks: T[]): T[] {
   return [...blocks].sort((a, b) => b.priority - a.priority);
 }

@@ -72,13 +72,13 @@
   --background: oklch(0.985 0.004 248);
   --foreground: oklch(0.205 0.04 258);
   --card: oklch(1 0 0);
-  --card-foreground: var(--foreground);
+  --card-foreground: oklch(0.205 0.04 258);
   --popover: oklch(1 0 0);
-  --popover-foreground: var(--foreground);
+  --popover-foreground: oklch(0.205 0.04 258);
   --primary: oklch(0.46 0.17 258);
   --primary-foreground: oklch(0.99 0.003 250);
   --secondary: oklch(0.945 0.01 252);
-  --secondary-foreground: var(--foreground);
+  --secondary-foreground: oklch(0.205 0.04 258);
   --muted: oklch(0.958 0.006 250);
   --muted-foreground: oklch(0.47 0.022 255);
   --accent: oklch(0.935 0.024 256);
@@ -94,13 +94,13 @@
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --sidebar: oklch(1 0 0);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
+  --sidebar-foreground: oklch(0.205 0.04 258);
+  --sidebar-primary: oklch(0.46 0.17 258);
   --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: var(--muted);
-  --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
+  --sidebar-accent: oklch(0.958 0.006 250);
+  --sidebar-accent-foreground: oklch(0.205 0.04 258);
+  --sidebar-border: oklch(0.895 0.01 252);
+  --sidebar-ring: oklch(0.46 0.17 258);
 }
 
 .dark {
@@ -113,11 +113,11 @@
   --popover-foreground: oklch(0.984 0.003 247.858);
   --primary: oklch(0.96 0.012 240);
   --primary-foreground: oklch(0.2 0.049 247);
-  --secondary: oklch(0.81 0.145 73);
-  --secondary-foreground: oklch(0.2 0.049 247);
+  --secondary: oklch(0.32 0.047 249);
+  --secondary-foreground: oklch(0.96 0.012 240);
   --muted: oklch(0.279 0.041 260.031);
   --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.7 0.18 29);
+  --accent: oklch(0.34 0.064 252);
   --accent-foreground: oklch(1 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.984 0.003 247.858);
@@ -173,7 +173,9 @@
   }
 
   .font-mono-meta {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-family:
+      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
+      monospace;
     font-feature-settings: "tnum" 1;
     letter-spacing: -0.01em;
   }
@@ -263,7 +265,7 @@
     box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
     transition: box-shadow 0.2s ease-in-out;
   }
-  
+
   .workspace-panel:hover {
     box-shadow: 0 8px 30px -4px rgba(0, 0, 0, 0.08);
   }
@@ -297,32 +299,57 @@
 
 @utility press {
   transition: transform 130ms var(--ease-out);
-  &:active { transform: scale(0.97); }
+  &:active {
+    transform: scale(0.97);
+  }
 }
 
 @utility reveal {
-  animation: reveal-up 320ms var(--ease-out) both;
+  animation: reveal-up 220ms var(--ease-out) both;
 }
 
 @keyframes reveal-up {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal { animation: none; }
+  .reveal {
+    animation: none;
+  }
 }
 
 @utility stat-bar {
   transform-origin: left center;
-  animation: bar-grow 700ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: bar-grow 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 @keyframes bar-grow {
-  from { transform: scaleX(0.02); }
-  to { transform: scaleX(1); }
+  from {
+    transform: scaleX(0.02);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stat-bar { animation: none; }
+  .stat-bar {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:active,
+  a[role="button"]:active,
+  .press:active {
+    transform: none !important;
+    scale: 1 !important;
+  }
 }

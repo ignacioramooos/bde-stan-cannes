@@ -18,7 +18,11 @@ const levels = [
   { score: 5, label: "Au top !" },
 ];
 
-export function RadarModal({ onSubmit }: { onSubmit?: (score: number) => Promise<boolean> | boolean }) {
+export function RadarModal({
+  onSubmit,
+}: {
+  onSubmit?: (score: number) => Promise<boolean> | boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>

@@ -6,12 +6,11 @@ import {
   buildTicketEmailHtml,
   buildTicketEmailSubject,
   buildTicketEmailText,
-  isSameParisDay,
+  isSameCannesDay,
   type TicketEmailPayload,
 } from "@/lib/ticket-email-template";
 
-const SAMPLE_TOKEN =
-  "BDE3.a689e498-5819-437d-aef6-041c4b292df5.d8b42d76c98de76dbf191fb01b33daa9";
+const SAMPLE_TOKEN = "BDE3.a689e498-5819-437d-aef6-041c4b292df5.d8b42d76c98de76dbf191fb01b33daa9";
 
 const SAMPLE_PAYLOAD: TicketEmailPayload = {
   ticket_id: "a689e498-5819-437d-aef6-041c4b292df5",
@@ -94,9 +93,7 @@ describe("Ticket HTML & plain-text email templates", () => {
     expect(html).toContain(
       `https://bdestancannes.com/api/qr?t=${encodeURIComponent(SAMPLE_TOKEN)}&v=2`,
     );
-    expect(html).toContain(
-      `https://bdestancannes.com/billet/${encodeURIComponent(SAMPLE_TOKEN)}`,
-    );
+    expect(html).toContain(`https://bdestancannes.com/billet/${encodeURIComponent(SAMPLE_TOKEN)}`);
     expect(html).toContain("Ignacio Ramos");
     expect(html).toContain("MPSI");
     expect(html).toContain("Naya Club Cannes");
@@ -123,12 +120,22 @@ describe("Ticket HTML & plain-text email templates", () => {
 
   it("renders custom invitation_message in both HTML and plain-text emails with HTML escaping", () => {
     const html = buildTicketEmailHtml(
-      { ...SAMPLE_PAYLOAD, tier_name: "Invitation BDE", price_cents: 0, invitation_message: "Invité par le <BDE> !" },
+      {
+        ...SAMPLE_PAYLOAD,
+        tier_name: "Invitation BDE",
+        price_cents: 0,
+        invitation_message: "Invité par le <BDE> !",
+      },
       "confirmation",
       "https://bdestancannes.com",
     );
     const text = buildTicketEmailText(
-      { ...SAMPLE_PAYLOAD, tier_name: "Invitation BDE", price_cents: 0, invitation_message: "Invité par le <BDE> !" },
+      {
+        ...SAMPLE_PAYLOAD,
+        tier_name: "Invitation BDE",
+        price_cents: 0,
+        invitation_message: "Invité par le <BDE> !",
+      },
       "confirmation",
       "https://bdestancannes.com",
     );
@@ -139,11 +146,11 @@ describe("Ticket HTML & plain-text email templates", () => {
     expect(text).toContain("Message du BDE : « Invité par le <BDE> ! »");
   });
 
-  it("identifies same Paris calendar day for J-0 reminder quota protection", () => {
+  it("identifies same Cannes calendar day for J-0 reminder quota protection", () => {
     const ref = new Date("2026-12-17T16:30:00+01:00");
-    expect(isSameParisDay("2026-12-17T09:15:00+01:00", ref)).toBe(true);
-    expect(isSameParisDay("2026-12-16T22:45:00+01:00", ref)).toBe(false);
-    expect(isSameParisDay(null, ref)).toBe(false);
+    expect(isSameCannesDay("2026-12-17T09:15:00+01:00", ref)).toBe(true);
+    expect(isSameCannesDay("2026-12-16T22:45:00+01:00", ref)).toBe(false);
+    expect(isSameCannesDay(null, ref)).toBe(false);
   });
 
   it("offers only the Google Wallet button in ticket emails", () => {

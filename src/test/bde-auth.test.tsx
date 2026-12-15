@@ -4,11 +4,14 @@ import { voteAccess } from "@/lib/auth";
 import { PollCard } from "@/components/bde/polls/PollCard";
 import { mockPolls } from "@/lib/bde-modules-mock";
 
-vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: any) => <a>{children}</a> }));
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+}));
 
 describe("accès au vote", () => {
   it("non connecté → anonyme", () => expect(voteAccess(false, "approved")).toBe("anonymous"));
-  it("connecté mais en attente → bloqué", () => expect(voteAccess(true, "pending")).toBe("pending"));
+  it("connecté mais en attente → bloqué", () =>
+    expect(voteAccess(true, "pending")).toBe("pending"));
   it("compte sans profil → en attente", () => expect(voteAccess(true, null)).toBe("pending"));
   it("validé → peut voter", () => expect(voteAccess(true, "approved")).toBe("approved"));
 

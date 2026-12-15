@@ -12,13 +12,18 @@ export const autoSyncRoster = createServerFn({ method: "POST" }).handler(async (
   const { readRosterSheet } = await import("./roster-sheet.server");
   const sheet = await readRosterSheet();
   if ("error" in sheet) return { ok: false as const };
-  const url = (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) ?? "https://pxabjrkyzmtcwbbbvmvo.supabase.co";
+  const url =
+    (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) ??
+    "https://pxabjrkyzmtcwbbbvmvo.supabase.co";
   const key =
     (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined) ??
     (import.meta.env["VITE_SUPABASE_ANON_KEY"] as string | undefined) ??
     "sb_publishable_1QWe1HbCD4M3fiWnpEqQLw_t8B5nERq";
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { error } = await db.rpc("system_sync_roster", { _rows: sheet.rows, _secret: secret } as never);
+  const { error } = await db.rpc("system_sync_roster", {
+    _rows: sheet.rows,
+    _secret: secret,
+  } as never);
   if (error) console.error("auto roster sync failed", error.message);
   return { ok: !error, skipped: false };
 });

@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Button } from "@/components/ui/button";
 import { useWellbeing } from "@/hooks/use-bde-data";
 import { rowsToCsv, rowsToXlsx } from "@/lib/admin-exports";
@@ -16,12 +24,12 @@ export function RadarChartWidget() {
     if (!supabase) return;
     setExporting(true);
     try {
-      const { data: rows, error } = await (supabase as any)
+      const { data: rows, error } = await supabase
         .from("wellbeing_entries")
         .select("id,week_start,score,created_at,profiles(first_name,last_name,class_track)")
         .order("week_start", { ascending: false });
       if (error) throw error;
-      const formatted = (rows ?? []).map((r: any) => ({
+      const formatted = (rows ?? []).map((r) => ({
         Semaine: r.week_start,
         Score: `${r.score}/5`,
         Élève: `${r.profiles?.first_name ?? ""} ${r.profiles?.last_name ?? ""}`.trim() || "Anonyme",
@@ -35,15 +43,21 @@ export function RadarChartWidget() {
         a.download = "radar-bien-etre.csv";
         a.click();
       } else {
-        const xlsx = rowsToXlsx(formatted);
+        const xlsx = await rowsToXlsx(formatted);
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([xlsx as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+        a.href = URL.createObjectURL(
+          new Blob([xlsx as BlobPart], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          }),
+        );
         a.download = "radar-bien-etre.xlsx";
         a.click();
       }
       toast.success("Export du radar téléchargé.");
-    } catch (err: any) {
-      toast.error("Erreur lors de l'export : " + err.message);
+    } catch (err) {
+      toast.error(
+        "Erreur lors de l'export : " + (err instanceof Error ? err.message : "Réessaie."),
+      );
     } finally {
       setExporting(false);
     }
@@ -56,9 +70,20 @@ export function RadarChartWidget() {
           <LineChart data={data}>
             <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
             <XAxis dataKey="week" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
-            <YAxis domain={[1, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
+            <YAxis
+              domain={[1, 5]}
+              ticks={[1, 2, 3, 4, 5]}
+              tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+            />
             <Tooltip />
-            <Line type="monotone" dataKey="score" name="Moyenne" stroke="var(--accent)" strokeWidth={2} dot={{ r: 3 }} />
+            <Line
+              type="monotone"
+              dataKey="score"
+              name="Moyenne"
+              stroke="var(--accent)"
+              strokeWidth={2}
+              dot={{ r: 3 }}
+            />
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -72,10 +97,22 @@ export function RadarChartWidget() {
           </p>
         </div>
         <div className="mt-4 flex gap-2 pt-3 border-t border-border/70">
-          <Button size="sm" variant="outline" disabled={exporting} onClick={() => exportData("csv")} className="flex-1 text-xs">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={exporting}
+            onClick={() => exportData("csv")}
+            className="flex-1 text-xs"
+          >
             <Download className="size-3" /> .CSV
           </Button>
-          <Button size="sm" variant="outline" disabled={exporting} onClick={() => exportData("xlsx")} className="flex-1 text-xs">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={exporting}
+            onClick={() => exportData("xlsx")}
+            className="flex-1 text-xs"
+          >
             <Download className="size-3" /> .XLSX
           </Button>
         </div>

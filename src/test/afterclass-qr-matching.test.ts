@@ -10,14 +10,58 @@ import { buildBde2QrToken, parseScannedTicketId, qrSignV2 } from "@/lib/qr-crypt
 import { tierAvailability, type EventRow, type TierRow } from "@/lib/ticketing";
 
 const SAMPLE_CANDIDATES: MatchCandidate[] = [
-  { id: "1", label: "Ethan FERNANDEZ · MPSI", firstName: "Ethan", lastName: "FERNANDEZ", classTrack: "MPSI", email: "ethan.f@stan.fr" },
-  { id: "2", label: "Jean FERNANDEZ · PSI", firstName: "Jean", lastName: "FERNANDEZ", classTrack: "PSI", email: "jean.f@stan.fr" },
-  { id: "3", label: "Louise CHARRY · PCSI", firstName: "Louise", lastName: "CHARRY", classTrack: "PCSI" },
-  { id: "4", label: "Mahault CHARRY · PCSI", firstName: "Mahault", lastName: "CHARRY", classTrack: "PCSI" },
-  { id: "5", label: "Clémence BETRON · ECG1", firstName: "Clémence", lastName: "BETRON", classTrack: "ECG1" },
-  { id: "6", label: "Lily-Rose AGAËSSE · MPSI", firstName: "Lily-Rose", lastName: "AGAËSSE", classTrack: "MPSI" },
+  {
+    id: "1",
+    label: "Ethan FERNANDEZ · MPSI",
+    firstName: "Ethan",
+    lastName: "FERNANDEZ",
+    classTrack: "MPSI",
+    email: "ethan.f@stan.fr",
+  },
+  {
+    id: "2",
+    label: "Jean FERNANDEZ · PSI",
+    firstName: "Jean",
+    lastName: "FERNANDEZ",
+    classTrack: "PSI",
+    email: "jean.f@stan.fr",
+  },
+  {
+    id: "3",
+    label: "Louise CHARRY · PCSI",
+    firstName: "Louise",
+    lastName: "CHARRY",
+    classTrack: "PCSI",
+  },
+  {
+    id: "4",
+    label: "Mahault CHARRY · PCSI",
+    firstName: "Mahault",
+    lastName: "CHARRY",
+    classTrack: "PCSI",
+  },
+  {
+    id: "5",
+    label: "Clémence BETRON · ECG1",
+    firstName: "Clémence",
+    lastName: "BETRON",
+    classTrack: "ECG1",
+  },
+  {
+    id: "6",
+    label: "Lily-Rose AGAËSSE · MPSI",
+    firstName: "Lily-Rose",
+    lastName: "AGAËSSE",
+    classTrack: "MPSI",
+  },
   { id: "7", label: "Emma DUPONT · BL1", firstName: "Emma", lastName: "DUPONT", classTrack: "BL1" },
-  { id: "8", label: "Emma DUPONT · ECG2", firstName: "Emma", lastName: "DUPONT", classTrack: "ECG2" },
+  {
+    id: "8",
+    label: "Emma DUPONT · ECG2",
+    firstName: "Emma",
+    lastName: "DUPONT",
+    classTrack: "ECG2",
+  },
 ];
 
 describe("BDE2 offline TOTP QR parity with PostgreSQL pgcrypto", () => {
@@ -146,11 +190,25 @@ describe("After-Class Bal Masqué tier eligibility & countdown", () => {
   const now = new Date("2026-12-06T16:00:00Z");
 
   it("unlocks only the Adhérent tier for adherents and only Non-adhérent for non-adherents", () => {
-    expect(tierAvailability(adhTier, ev, 10, 20, now, true)).toMatchObject({ open: true, eligible: true, left: 280 });
-    expect(tierAvailability(nonAdhTier, ev, 10, 20, now, true)).toMatchObject({ open: false, eligible: false });
+    expect(tierAvailability(adhTier, ev, 10, 20, now, true)).toMatchObject({
+      open: true,
+      eligible: true,
+      left: 280,
+    });
+    expect(tierAvailability(nonAdhTier, ev, 10, 20, now, true)).toMatchObject({
+      open: false,
+      eligible: false,
+    });
 
-    expect(tierAvailability(adhTier, ev, 10, 20, now, false)).toMatchObject({ open: false, eligible: false });
-    expect(tierAvailability(nonAdhTier, ev, 10, 20, now, false)).toMatchObject({ open: true, eligible: true, left: 280 });
+    expect(tierAvailability(adhTier, ev, 10, 20, now, false)).toMatchObject({
+      open: false,
+      eligible: false,
+    });
+    expect(tierAvailability(nonAdhTier, ev, 10, 20, now, false)).toMatchObject({
+      open: true,
+      eligible: true,
+      left: 280,
+    });
   });
 
   it("computes countdown parts before and during the event", () => {

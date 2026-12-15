@@ -1,3 +1,4 @@
+import { afterclassEndsAt } from "@/lib/afterclass";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -8,19 +9,19 @@ import { RosterSelfMatch } from "@/components/bde/RosterSelfMatch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AFTERCLASS_BAL_MASQUE_EVENT_ID, AFTERCLASS_BAL_MASQUE_META } from "@/lib/afterclass";
 import {
-  AFTERCLASS_BAL_MASQUE_EVENT_ID,
-  AFTERCLASS_BAL_MASQUE_META,
-} from "@/lib/afterclass";
-import { CLASS_OPTIONS, pickTier, splitGoogleName, toClassOption } from "@/lib/afterclass-flow";
+  classLabel,
+  CLASS_OPTIONS,
+  pickTier,
+  splitGoogleName,
+  toClassOption,
+} from "@/lib/afterclass-flow";
 import { useAuth } from "@/lib/auth";
 import { confirmTicketPayment } from "@/lib/helloasso.functions";
-import { payForTicket } from "@/lib/pay-ticket";
+import { PreCheckoutDialog, type PreCheckoutTarget } from "./PreCheckoutDialog";
 import { refreshRosterIfStale, reverifyStudentWithSheet } from "@/lib/roster-sheet.functions";
-import {
-  ensureMyTicketConfirmationEmail,
-  resendMyTicketEmail,
-} from "@/lib/ticket-email.functions";
+import { ensureMyTicketConfirmationEmail, resendMyTicketEmail } from "@/lib/ticket-email.functions";
 import { verifyStudentInRoster } from "@/lib/student-roster";
 import { getSupabase, signOut, supabase } from "@/lib/supabase";
 import {
@@ -29,10 +30,11 @@ import {
   ticketError,
   type EventRow,
   type TicketRow,
+  publicTier,
   type TierRow,
 } from "@/lib/ticketing";
 
-const db = supabase as any;
+const db = supabase;
 const PENDING_ONBOARD_KEY = "bde_direct_onboard_v1";
 const selectCls =
   "mt-1 h-11 w-full rounded-xl border border-input bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
@@ -117,7 +119,11 @@ async function applyStudentIdentity(
   return true;
 }
 
-export function AfterclassDirectPurchase({ routePath }: { routePath: "/bal-masque" | "/afterclass" }) {
+export function AfterclassDirectPurchase({
+  routePath,
+}: {
+  routePath: "/bal-masque" | "/afterclass";
+}) {
   const { session, profile, loading, refresh } = useAuth();
   const [editing, setEditing] = useState(false);
   const [autoFinishing, setAutoFinishing] = useState(false);
@@ -144,21 +150,28 @@ export function AfterclassDirectPurchase({ routePath }: { routePath: "/bal-masqu
     }
   }, [routePath]);
 
-  const { data: ev, isLoading } = useQuery({
+  const {
+    data: ev,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["afterclass_direct_bal_masque"],
     queryFn: async () => {
       let event: EventRow | null = null;
-      const { data: pinned } = await db
+      const { data: pinned, error: pinnedError } = await db
         .from("events")
         .select("*")
         .eq("id", AFTERCLASS_BAL_MASQUE_EVENT_ID)
+        .eq("test_only", false)
         .eq("published", true)
         .maybeSingle();
+      if (pinnedError) throw pinnedError;
       if (pinned) {
         event = pinned as EventRow;
       } else {
         const since = new Date(Date.now() - 6 * 3600e3).toISOString();
-        const { data: events } = await db
+        const { data: events, error: eventsError } = await db
           .from("events")
           .select("*")
           .eq("published", true)
@@ -167,15 +180,17 @@ export function AfterclassDirectPurchase({ routePath }: { routePath: "/bal-masqu
           .gte("starts_at", since)
           .order("starts_at")
           .limit(1);
+        if (eventsError) throw eventsError;
         event = (events?.[0] ?? null) as EventRow | null;
       }
       if (!event) return null;
-      const { data: tiers } = await db
+      const { data: tiers, error: tiersError } = await db
         .from("ticket_tiers")
         .select("*")
         .eq("event_id", event.id)
         .order("position");
-      return { event, tiers: (tiers ?? []) as TierRow[] };
+      if (tiersError) throw tiersError;
+      return { event, tiers: (tiers ?? []).filter(publicTier) };
     },
   });
 
@@ -200,8 +215,7 @@ export function AfterclassDirectPurchase({ routePath }: { routePath: "/bal-masqu
       (typeof meta["last_name"] === "string" ? meta["last_name"] : "") ||
       profile.last_name ||
       g.last;
-    const rosterGuess =
-      metaFirst && metaLast ? verifyStudentInRoster(metaFirst, metaLast) : null;
+    const rosterGuess = metaFirst && metaLast ? verifyStudentInRoster(metaFirst, metaLast) : null;
     const metaCls =
       stored?.cls ||
       toClassOption(typeof meta["class_track"] === "string" ? meta["class_track"] : "") ||
@@ -213,7 +227,13 @@ export function AfterclassDirectPurchase({ routePath }: { routePath: "/bal-masqu
     attemptedAutoRef.current = session.user.id;
     setAutoFinishing(true);
     void (async () => {
-      await applyStudentIdentity(session.user.id, session.access_token, metaFirst, metaLast, metaCls);
+      await applyStudentIdentity(
+        session.user.id,
+        session.access_token,
+        metaFirst,
+        metaLast,
+        metaCls,
+      );
       await refresh();
       setAutoFinishing(false);
     })();
@@ -242,7 +262,7 @@ export function AfterclassDirectPurchase({ routePath }: { routePath: "/bal-masqu
             <span className="font-mono-meta text-xs text-muted-foreground">
               {formatEventDate(
                 ev?.event.starts_at ?? AFTERCLASS_BAL_MASQUE_META.defaultStartsAt,
-                AFTERCLASS_BAL_MASQUE_META.defaultEndsAt,
+                ev ? afterclassEndsAt(ev.event) : AFTERCLASS_BAL_MASQUE_META.defaultEndsAt,
               )}
             </span>
           </div>
@@ -260,6 +280,13 @@ export function AfterclassDirectPurchase({ routePath }: { routePath: "/bal-masqu
 
         {step === "wait" || isLoading ? (
           <div className="h-56 animate-pulse rounded-2xl bg-muted" />
+        ) : isError ? (
+          <p role="alert">
+            Billetterie indisponible.{" "}
+            <button className="underline" onClick={() => void refetch()}>
+              Réessayer
+            </button>
+          </p>
         ) : !ev ? (
           <p className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
             La billetterie de cette soirée n'est pas ouverte pour le moment.
@@ -297,12 +324,14 @@ function AuthStep({ routePath }: { routePath: string }) {
     const m = verifyStudentInRoster(nextFirst, nextLast);
     if (m.matched && m.classTrack) {
       const mapped = toClassOption(m.classTrack);
-      if (mapped) setCls(mapped);
+      if (mapped && cls !== "EXT") setCls(mapped);
     }
   }
 
   const rosterPreview =
-    mode === "up" && first.trim() && last.trim() ? verifyStudentInRoster(first, last) : null;
+    mode === "up" && cls !== "EXT" && first.trim() && last.trim()
+      ? verifyStudentInRoster(first, last)
+      : null;
 
   async function google() {
     if (mode === "up" && first.trim() && last.trim() && cls) {
@@ -366,7 +395,13 @@ function AuthStep({ routePath }: { routePath: string }) {
           throw new Error("Ce compte existe déjà : entre ton mot de passe pour te connecter.");
         }
         if (inData.session) {
-          await applyStudentIdentity(inData.session.user.id, inData.session.access_token, cleanFirst, cleanLast, cls);
+          await applyStudentIdentity(
+            inData.session.user.id,
+            inData.session.access_token,
+            cleanFirst,
+            cleanLast,
+            cls,
+          );
           await refresh();
         }
         return;
@@ -375,7 +410,13 @@ function AuthStep({ routePath }: { routePath: string }) {
       if (upError) throw upError;
 
       if (upData.session) {
-        await applyStudentIdentity(upData.session.user.id, upData.session.access_token, cleanFirst, cleanLast, cls);
+        await applyStudentIdentity(
+          upData.session.user.id,
+          upData.session.access_token,
+          cleanFirst,
+          cleanLast,
+          cls,
+        );
         await refresh();
         return;
       }
@@ -397,8 +438,9 @@ function AuthStep({ routePath }: { routePath: string }) {
         </div>
         <h2 className="font-heading text-xl font-semibold">Confirme ton e-mail pour payer</h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Un lien vient d'être envoyé à <strong className="text-foreground">{confirmEmailSent}</strong>.
-          Clique dessus : tu reviendras automatiquement sur cette page directement au paiement de ton billet.
+          Un lien vient d'être envoyé à{" "}
+          <strong className="text-foreground">{confirmEmailSent}</strong>. Clique dessus : tu
+          reviendras automatiquement sur cette page directement au paiement de ton billet.
         </p>
         <Button
           type="button"
@@ -512,7 +554,7 @@ function AuthStep({ routePath }: { routePath: string }) {
             </div>
             {rosterPreview?.matched ? (
               <p className="rounded-xl border border-primary/25 bg-primary/[0.05] px-3 py-2 text-xs text-foreground">
-                Élève reconnu ({rosterPreview.classTrack}
+                Élève reconnu ({classLabel(rosterPreview.classTrack)}
                 {rosterPreview.adhesionStatus ? " · Tarif Adhérent BDE" : " · Tarif Non-adhérent"})
               </p>
             ) : null}
@@ -611,7 +653,7 @@ function DetailsStep({ onDone }: { onDone: () => void }) {
     setF((prev) => ({
       first: nextFirst,
       last: nextLast,
-      cls: autoCls || prev.cls,
+      cls: prev.cls === "EXT" ? "EXT" : autoCls || prev.cls,
     }));
   }
 
@@ -619,7 +661,13 @@ function DetailsStep({ onDone }: { onDone: () => void }) {
     e.preventDefault();
     if (!session) return;
     setBusy(true);
-    const ok = await applyStudentIdentity(session.user.id, session.access_token, f.first, f.last, f.cls);
+    const ok = await applyStudentIdentity(
+      session.user.id,
+      session.access_token,
+      f.first,
+      f.last,
+      f.cls,
+    );
     await refresh();
     setBusy(false);
     if (!ok) return void toast.error("Impossible d'enregistrer ton profil, réessaie.");
@@ -633,7 +681,8 @@ function DetailsStep({ onDone }: { onDone: () => void }) {
     >
       <h2 className="font-heading text-xl font-semibold">Confirme ton identité élève</h2>
       <p className="text-xs text-muted-foreground">
-        Pour appliquer automatiquement ton tarif (Adhérent BDE ou Non-adhérent) et éditer ton billet nominatif.
+        Pour appliquer automatiquement ton tarif (Adhérent BDE ou Non-adhérent) et éditer ton billet
+        nominatif.
       </p>
       <div>
         <Label htmlFor="ac-d-fn">Prénom</Label>
@@ -711,7 +760,9 @@ function PendingStep({ onEdit }: { onEdit: () => void }) {
       if (rev.matched || rev.approved) {
         toast.success("Nom trouvé sur la liste ! Accès activé.");
       } else {
-        toast.message("Toujours absent de la liste officielle. Le BDE va valider ton compte manuellement.");
+        toast.message(
+          "Toujours absent de la liste officielle. Le BDE va valider ton compte manuellement.",
+        );
       }
     } finally {
       setChecking(false);
@@ -726,7 +777,8 @@ function PendingStep({ onEdit }: { onEdit: () => void }) {
         <strong className="text-foreground">
           {profile?.first_name} {profile?.last_name}
         </strong>{" "}
-        sur la liste officielle Stanislas. Si ton nom apparaît ci-dessous, clique dessus pour accéder directement au paiement.
+        sur la liste officielle Stanislas. Si ton nom apparaît ci-dessous, clique dessus pour
+        accéder directement au paiement.
       </p>
 
       <RosterSelfMatch
@@ -766,13 +818,18 @@ function BuyStep({
   const [busy, setBusy] = useState(false);
   const [sendingMail, setSendingMail] = useState(false);
   const autoSyncedRef = useRef<Set<string>>(new Set());
-  const tier = pickTier(tiers, isAdherent);
+  const [preCheckout, setPreCheckout] = useState<PreCheckoutTarget | null>(null);
 
-  const { data: ticket, isLoading } = useQuery({
+  const {
+    data: ticket,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["afterclass_ticket", event.id, session?.user.id],
     enabled: !!session,
     queryFn: async () => {
-      const { data } = await db
+      const { data, error } = await db
         .from("tickets")
         .select("*")
         .eq("user_id", session!.user.id)
@@ -780,10 +837,15 @@ function BuyStep({
         .in("status", ["reserved", "paid", "used"])
         .order("created_at", { ascending: false })
         .limit(1);
+      if (error) throw error;
       return (data?.[0] ?? null) as TicketRow | null;
     },
   });
 
+  const tier =
+    ticket?.status === "reserved"
+      ? tiers.find((t) => t.id === ticket.tier_id)
+      : pickTier(tiers, isAdherent);
   // Reconcile HelloAsso payment if the student returned directly to /bal-masque or /afterclass,
   // and ensure paid tickets receive their confirmation email.
   useEffect(() => {
@@ -829,7 +891,10 @@ function BuyStep({
     setBusy(true);
     let id = ticket?.status === "reserved" ? ticket.id : null;
     if (!id) {
-      const { data, error } = await db.rpc("reserve_ticket", { _tier: tier.id, _payment_method: "online" });
+      const { data, error } = await db.rpc("reserve_ticket", {
+        _tier: tier.id,
+        _payment_method: "online",
+      });
       qc.invalidateQueries({ queryKey: ["afterclass_ticket"] });
       if (error) {
         setBusy(false);
@@ -837,13 +902,21 @@ function BuyStep({
       }
       id = data as string;
     }
-    const started = await payForTicket(session.access_token, id, routePath);
-    if (!started) setBusy(false);
+    setBusy(false);
+    if (!id) return void toast.error("Réservation indisponible. Réessaie.");
+    if (tier.price_cents === 0) return;
+    setPreCheckout({
+      ticketId: id,
+      eventTitle: event.title,
+      tierName: tier.name,
+      priceCents: tier.price_cents,
+      backPath: routePath,
+    });
   }
 
   const studentLabel = [
     [profile?.first_name, profile?.last_name].filter(Boolean).join(" "),
-    profile?.class_track,
+    classLabel(profile?.class_track),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -869,12 +942,23 @@ function BuyStep({
 
   if (isLoading) return <div className="h-48 animate-pulse rounded-2xl bg-muted" />;
 
+  if (isError && !ticket)
+    return (
+      <p role="alert">
+        Vérification du billet indisponible.{" "}
+        <button className="underline" onClick={() => void refetch()}>
+          Réessayer
+        </button>
+      </p>
+    );
   if (ticket && ticket.status !== "reserved") {
     return (
       <div className="space-y-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.04] p-6 shadow-2xs">
         <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
           <CheckCircle2 className="size-5 shrink-0" />
-          <h2 className="font-heading text-xl font-semibold">Ton billet est payé !</h2>
+          <h2 className="font-heading text-xl font-semibold">
+            {ticket.status === "used" ? "Billet déjà scanné" : "Ton billet est payé !"}
+          </h2>
         </div>
         {studentLabel ? (
           <p className="text-sm text-muted-foreground">Billet nominatif · {studentLabel}</p>
@@ -909,7 +993,9 @@ function BuyStep({
   return (
     <div className="space-y-4 rounded-2xl border border-border/80 bg-card p-6 shadow-2xs">
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="truncate font-medium text-foreground">{studentLabel || profile?.email}</span>
+        <span className="truncate font-medium text-foreground">
+          {studentLabel || profile?.email}
+        </span>
         <button
           type="button"
           className="shrink-0 underline underline-offset-2 hover:text-foreground"
@@ -938,15 +1024,20 @@ function BuyStep({
         onClick={() => void pay()}
       >
         <Lock className="mr-2 size-4" />
-        {busy ? "Redirection vers HelloAsso…" : `Payer mon billet · ${formatPrice(tier.price_cents)}`}
+        {busy
+          ? "Réservation…"
+          : tier.price_cents === 0
+            ? "Réserver ma place"
+            : `Payer mon billet · ${formatPrice(tier.price_cents)}`}
       </Button>
 
+      <PreCheckoutDialog
+        target={preCheckout}
+        accessToken={session?.access_token}
+        onClose={() => setPreCheckout(null)}
+      />
       <p className="text-center text-xs leading-relaxed text-muted-foreground">
-        Paiement sécurisé HelloAsso · Ton QR code arrive immédiatement à l'écran et par e-mail.
-        <br />
-        <span>
-          Astuce : la contribution HelloAsso est facultative (« Modifier » → 0 €).
-        </span>
+        Ton QR code sera disponible dans « Mes billets » et par e-mail.
       </p>
     </div>
   );

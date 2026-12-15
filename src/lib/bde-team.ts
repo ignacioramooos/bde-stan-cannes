@@ -9,8 +9,7 @@ export interface BdeMember {
 
 /**
  * Membres officiels du Bureau BDE Stanislas Cannes 2026–2027.
- * Ces 8 membres bénéficient automatiquement des privilèges administrateur (isAdmin = true)
- * sur l'ensemble de la plateforme et dans user_roles Supabase.
+ * Seul has_role vérifie les droits d’administration enregistrés dans user_roles.
  */
 export const BDE_MEMBERS_26_27: BdeMember[] = [
   {

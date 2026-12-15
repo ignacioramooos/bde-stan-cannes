@@ -5,7 +5,11 @@ import { getWalletAvailability } from "@/lib/wallet.functions";
 /** "Ajouter à Google Wallet" — the button shows only once the Wallet credentials are configured. */
 export function WalletButtons({ token }: { token: string | null | undefined }) {
   const fetchAvail = useServerFn(getWalletAvailability);
-  const { data } = useQuery({ queryKey: ["wallet-availability"], queryFn: () => fetchAvail(), staleTime: 600_000 });
+  const { data } = useQuery({
+    queryKey: ["wallet-availability"],
+    queryFn: () => fetchAvail(),
+    staleTime: 600_000,
+  });
   if (!token || !data || !data.google) return null;
   const cls =
     "press inline-flex h-11 w-full items-center justify-center rounded-xl bg-black px-4 text-sm font-semibold text-white";

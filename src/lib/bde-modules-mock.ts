@@ -1,17 +1,6 @@
 // Données de démo typées : synchronisées avec Supabase
 export type Track =
-  | "MPSI"
-  | "PCSI"
-  | "MP"
-  | "PSI"
-  | "ECG 1"
-  | "ECG 2"
-  | "BL 1"
-  | "BL 2"
-  | "BTS 1"
-  | "BTS 2"
-  | "L1"
-  | "L3";
+  "MPSI" | "PCSI" | "MP" | "PSI" | "ECG 1" | "ECG 2" | "BL 1" | "BL 2" | "BTS 1" | "BTS 2";
 
 export const tracks: Track[] = [
   "MPSI",
@@ -24,8 +13,6 @@ export const tracks: Track[] = [
   "BL 2",
   "BTS 1",
   "BTS 2",
-  "L1",
-  "L3",
 ];
 
 export const subjects = [
@@ -111,5 +98,3 @@ export const mockHoodieOrders: HoodieOrder[] = [];
 
 export type AdminMetrics = { members: number; funds: number; activePolls: number };
 export const mockMetrics: AdminMetrics = { members: 0, funds: 0, activePolls: 1 };
-
-

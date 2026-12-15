@@ -40,7 +40,7 @@ export function RosterSelfMatch({
     queryKey: ["my_roster_candidates", session?.user.id, firstName, lastName, classTrack],
     enabled: !!session && Boolean(firstName?.trim() || lastName?.trim()),
     queryFn: async () => {
-      const { data, error } = await (supabase as any).rpc("my_roster_candidates", {
+      const { data, error } = await supabase.rpc("my_roster_candidates", {
         _first_name: firstName?.trim() || null,
         _last_name: lastName?.trim() || null,
         _class_track: classTrack?.trim() || null,
@@ -72,13 +72,23 @@ export function RosterSelfMatch({
         }
       })
       .catch(() => {});
-  }, [session, isLoading, candidates.length, firstName, lastName, classTrack, qc, refresh, onMatched]);
+  }, [
+    session,
+    isLoading,
+    candidates.length,
+    firstName,
+    lastName,
+    classTrack,
+    qc,
+    refresh,
+    onMatched,
+  ]);
 
   async function confirmCandidate(c: RosterCandidate) {
     if (claimingId !== null) return;
     setClaimingId(c.id);
     try {
-      const { data, error } = await (supabase as any).rpc("claim_roster_candidate", {
+      const { data, error } = await supabase.rpc("claim_roster_candidate", {
         _roster_id: c.id,
         _first_name: firstName?.trim() || null,
         _last_name: lastName?.trim() || null,
@@ -112,7 +122,8 @@ export function RosterSelfMatch({
         <span>C'est bien toi ?</span>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Sélectionne ton nom dans la liste officielle Stanislas pour valider ton compte instantanément et accéder au paiement :
+        Sélectionne ton nom dans la liste officielle Stanislas pour valider ton compte
+        instantanément et accéder au paiement :
       </p>
       <div className="space-y-2">
         {candidates.map((c) => (

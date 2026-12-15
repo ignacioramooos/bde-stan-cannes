@@ -41,14 +41,40 @@ export function ImageLightbox({
     <Dialog open={!!image} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-5xl rounded-2xl border-none bg-primary p-2 text-primary-foreground [&>button]:hidden">
         <DialogTitle className="sr-only">{image?.description ?? "Photo"}</DialogTitle>
-        {image ? <img src={image.url} alt={image.description} className="max-h-[80vh] w-full rounded-xl object-contain" /> : null}
+        {image ? (
+          <img
+            src={image.url}
+            alt={image.description}
+            className="max-h-[80vh] w-full rounded-xl object-contain"
+          />
+        ) : null}
         <div className="flex items-center justify-between gap-2 p-2">
           <p className="text-sm">{image?.description}</p>
           <div className="flex gap-1">
-            <Button variant="ghost" size="icon" aria-label="Précédente" onClick={() => onIndexChange(((index ?? 0) - 1 + images.length) % images.length)}><ChevronLeft /></Button>
-            <Button variant="ghost" size="icon" aria-label="Suivante" onClick={() => onIndexChange(((index ?? 0) + 1) % images.length)}><ChevronRight /></Button>
-            <Button asChild variant="ghost" size="icon" aria-label="Télécharger"><a href={image?.url} download><Download /></a></Button>
-            <Button variant="ghost" size="icon" aria-label="Fermer" onClick={onClose}><X /></Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Précédente"
+              onClick={() => onIndexChange(((index ?? 0) - 1 + images.length) % images.length)}
+            >
+              <ChevronLeft />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Suivante"
+              onClick={() => onIndexChange(((index ?? 0) + 1) % images.length)}
+            >
+              <ChevronRight />
+            </Button>
+            <Button asChild variant="ghost" size="icon" aria-label="Télécharger">
+              <a href={image?.url} download>
+                <Download />
+              </a>
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Fermer" onClick={onClose}>
+              <X />
+            </Button>
           </div>
         </div>
       </DialogContent>
@@ -106,4 +132,3 @@ export function DriveGallery({ images = [] }: { images?: GalleryImage[] }) {
     </div>
   );
 }
-

@@ -2,10 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
-import {
-  useOlympiadesState,
-  useOlympiadesSubmissions,
-} from "@/hooks/use-bde-data";
+import { useOlympiadesState, useOlympiadesSubmissions } from "@/hooks/use-bde-data";
 import { downloadCsv, downloadWorkbook } from "@/lib/admin-exports";
 import {
   computeGeneralStandings,
@@ -25,15 +22,13 @@ export function OlympiadesAdmin() {
   const { profile, session } = useAuth();
   const queryClient = useQueryClient();
   const { data: remoteState } = useOlympiadesState();
-  const { data: submissions, refetch: refetchSubmissions } =
-    useOlympiadesSubmissions();
+  const { data: submissions, refetch: refetchSubmissions } = useOlympiadesSubmissions();
 
-  const [draft, setDraft] = useState<OlympiadesLiveState>(() =>
-    remoteState ?? createInitialOlympiadesState(),
+  const [draft, setDraft] = useState<OlympiadesLiveState>(
+    () => remoteState ?? createInitialOlympiadesState(),
   );
   const [activeSection, setActiveSection] = useState<AdminSection>("scores");
-  const [selectedSport, setSelectedSport] =
-    useState<OlympiadesSportCode>("basketball");
+  const [selectedSport, setSelectedSport] = useState<OlympiadesSportCode>("basketball");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -42,10 +37,7 @@ export function OlympiadesAdmin() {
     }
   }, [remoteState]);
 
-  const generalStandings = useMemo(
-    () => computeGeneralStandings(draft),
-    [draft],
-  );
+  const generalStandings = useMemo(() => computeGeneralStandings(draft), [draft]);
   const poolStandings = useMemo(
     () => computePoolStandings(draft.matches, selectedSport),
     [draft.matches, selectedSport],
@@ -70,9 +62,7 @@ export function OlympiadesAdmin() {
   ) => {
     setDraft((prev) => ({
       ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId ? { ...m, ...patch } : m,
-      ),
+      matches: prev.matches.map((m) => (m.id === matchId ? { ...m, ...patch } : m)),
     }));
   };
 
@@ -109,11 +99,7 @@ export function OlympiadesAdmin() {
     }));
   };
 
-  const updateManualSport = (
-    team: Filiere2ACode,
-    sport: OlympiadesSportCode,
-    value: number,
-  ) => {
+  const updateManualSport = (team: Filiere2ACode, sport: OlympiadesSportCode, value: number) => {
     setDraft((prev) => ({
       ...prev,
       manualSportPoints: {
@@ -137,8 +123,8 @@ export function OlympiadesAdmin() {
       setDraft(saved);
       await queryClient.invalidateQueries({ queryKey: ["olympiades_state"] });
       toast.success("Scores et classements Olympiades 2A publiés en direct.");
-    } catch (err: any) {
-      toast.error(err?.message ?? "Erreur lors de la sauvegarde.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur lors de la sauvegarde.");
     } finally {
       setSaving(false);
     }
@@ -270,7 +256,9 @@ export function OlympiadesAdmin() {
             Gestion Live Olympiades 2A & Formulaires
           </h3>
           <p className="text-xs text-muted-foreground">
-            13h30 – 19h00 · 4 filières (BL, MPSI, PCSI, ECG) · Relais (13h45), Basket (14h00), Foot (15h45), Volley (16h45), Tir à la corde (17h45) · Barème 3/1/0 + Finales +3 · Relais 6/4/3/2 · Corde 1 pt/duel
+            13h30 – 19h00 · 4 filières (BL, MPSI, PCSI, ECG) · Relais (13h45), Basket (14h00), Foot
+            (15h45), Volley (16h45), Tir à la corde (17h45) · Barème 3/1/0 + Finales +3 · Relais
+            6/4/3/2 · Corde 1 pt/duel
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -322,9 +310,7 @@ export function OlympiadesAdmin() {
           <input
             type="text"
             value={draft.announcement}
-            onChange={(e) =>
-              setDraft((prev) => ({ ...prev, announcement: e.target.value }))
-            }
+            onChange={(e) => setDraft((prev) => ({ ...prev, announcement: e.target.value }))}
             className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-xs"
             placeholder="Annonce en direct..."
           />
@@ -359,9 +345,7 @@ export function OlympiadesAdmin() {
               <span className="font-bold text-muted-foreground">#{r.rank}</span>
               <span className="text-sm font-semibold">{r.team}</span>
             </div>
-            <span className="text-sm font-bold text-primary">
-              {r.totalPts} pts
-            </span>
+            <span className="text-sm font-bold text-primary">{r.totalPts} pts</span>
           </div>
         ))}
       </div>
@@ -403,9 +387,7 @@ export function OlympiadesAdmin() {
           }`}
         >
           3. Réponses Formulaires & CSV (
-          {(submissions?.volunteers.length ?? 0) +
-            (submissions?.captains.length ?? 0)}
-          )
+          {(submissions?.volunteers.length ?? 0) + (submissions?.captains.length ?? 0)})
         </button>
       </div>
 
@@ -456,7 +438,8 @@ export function OlympiadesAdmin() {
 
           {selectedSport === "corde" && (
             <p className="rounded border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-              Tir à la corde : 6 affiches / 12 duels (Filles puis Garçons), pas de finale. Saisissez <strong>1 - 0</strong> ou <strong>0 - 1</strong> (1 pt par duel gagné, max 6 pts).
+              Tir à la corde : 6 affiches / 12 duels (Filles puis Garçons), pas de finale. Saisissez{" "}
+              <strong>1 - 0</strong> ou <strong>0 - 1</strong> (1 pt par duel gagné, max 6 pts).
             </p>
           )}
 
@@ -563,9 +546,7 @@ export function OlympiadesAdmin() {
                           <input
                             type="checkbox"
                             checked={m.mixiteA}
-                            onChange={(e) =>
-                              updateMatch(m.id, { mixiteA: e.target.checked })
-                            }
+                            onChange={(e) => updateMatch(m.id, { mixiteA: e.target.checked })}
                           />
                           {m.teamA}
                         </label>
@@ -573,9 +554,7 @@ export function OlympiadesAdmin() {
                           <input
                             type="checkbox"
                             checked={m.mixiteB}
-                            onChange={(e) =>
-                              updateMatch(m.id, { mixiteB: e.target.checked })
-                            }
+                            onChange={(e) => updateMatch(m.id, { mixiteB: e.target.checked })}
                           />
                           {m.teamB}
                         </label>
@@ -609,7 +588,10 @@ export function OlympiadesAdmin() {
       {activeSection === "piste" && (
         <div className="space-y-4">
           <p className="text-xs text-muted-foreground">
-            <strong>Relais (13h45) :</strong> 1 course à 4 équipes (Arbitre et chrono : Tout le BDE). Barème officiel : <strong>6 / 4 / 3 / 2 pts</strong> (l'ordre d'arrivée départage aussi les égalités au classement final). Les bonus de finales (+3 pts) s'ajoutent automatiquement depuis les matchs <code>*-FINAL</code> terminés.
+            <strong>Relais (13h45) :</strong> 1 course à 4 équipes (Arbitre et chrono : Tout le
+            BDE). Barème officiel : <strong>6 / 4 / 3 / 2 pts</strong> (l'ordre d'arrivée départage
+            aussi les égalités au classement final). Les bonus de finales (+3 pts) s'ajoutent
+            automatiquement depuis les matchs <code>*-FINAL</code> terminés.
           </p>
           <div className="overflow-x-auto rounded border border-border">
             <table className="w-full text-left text-xs tabular-nums">
@@ -630,18 +612,15 @@ export function OlympiadesAdmin() {
                   return (
                     <tr key={f.code}>
                       <td className="px-3 py-2 font-bold">
-                        {f.label} <span className="text-muted-foreground font-normal">({f.code})</span>
+                        {f.label}{" "}
+                        <span className="text-muted-foreground font-normal">({f.code})</span>
                       </td>
                       <td className="px-2.5 py-1.5">
                         <select
                           aria-label={`Relais ${f.code}`}
                           value={tb.relais}
                           onChange={(e) =>
-                            updateTrackBonus(
-                              f.code,
-                              "relais",
-                              Number(e.target.value),
-                            )
+                            updateTrackBonus(f.code, "relais", Number(e.target.value))
                           }
                           className="rounded border border-border bg-background px-2 py-1 text-xs"
                         >
@@ -659,11 +638,7 @@ export function OlympiadesAdmin() {
                           aria-label={`Corde ${f.code}`}
                           value={tb.corde}
                           onChange={(e) =>
-                            updateTrackBonus(
-                              f.code,
-                              "corde",
-                              Number(e.target.value) || 0,
-                            )
+                            updateTrackBonus(f.code, "corde", Number(e.target.value) || 0)
                           }
                           className="w-16 rounded border border-border bg-background px-2 py-1 text-xs tabular-nums"
                         />
@@ -674,11 +649,7 @@ export function OlympiadesAdmin() {
                           min={0}
                           value={mp.football}
                           onChange={(e) =>
-                            updateManualSport(
-                              f.code,
-                              "football",
-                              Number(e.target.value) || 0,
-                            )
+                            updateManualSport(f.code, "football", Number(e.target.value) || 0)
                           }
                           className="w-16 rounded border border-border bg-background px-2 py-1 text-xs tabular-nums"
                         />
@@ -689,11 +660,7 @@ export function OlympiadesAdmin() {
                           min={0}
                           value={mp.volleyball}
                           onChange={(e) =>
-                            updateManualSport(
-                              f.code,
-                              "volleyball",
-                              Number(e.target.value) || 0,
-                            )
+                            updateManualSport(f.code, "volleyball", Number(e.target.value) || 0)
                           }
                           className="w-16 rounded border border-border bg-background px-2 py-1 text-xs tabular-nums"
                         />
@@ -704,11 +671,7 @@ export function OlympiadesAdmin() {
                           min={0}
                           value={mp.basketball}
                           onChange={(e) =>
-                            updateManualSport(
-                              f.code,
-                              "basketball",
-                              Number(e.target.value) || 0,
-                            )
+                            updateManualSport(f.code, "basketball", Number(e.target.value) || 0)
                           }
                           className="w-16 rounded border border-border bg-background px-2 py-1 text-xs tabular-nums"
                         />
@@ -787,13 +750,9 @@ export function OlympiadesAdmin() {
                         <td className="px-3 py-2">{v.classTrack}</td>
                         <td className="px-3 py-2">{v.phone}</td>
                         <td className="px-3 py-2">{v.choice1}</td>
-                        <td className="px-3 py-2 text-muted-foreground">
-                          {v.choice2}
-                        </td>
+                        <td className="px-3 py-2 text-muted-foreground">{v.choice2}</td>
                         <td className="px-3 py-2">{v.shift}</td>
-                        <td className="px-3 py-2 text-muted-foreground">
-                          {v.notes || "-"}
-                        </td>
+                        <td className="px-3 py-2 text-muted-foreground">{v.notes || "-"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -817,7 +776,8 @@ export function OlympiadesAdmin() {
             </div>
             {(submissions?.captains.length ?? 0) === 0 ? (
               <p className="rounded border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
-                Aucune feuille capitaine 2A soumise pour le moment. Partagez /formulaires/capitaines !
+                Aucune feuille capitaine 2A soumise pour le moment. Partagez /formulaires/capitaines
+                !
               </p>
             ) : (
               <div className="overflow-x-auto rounded border border-border">
@@ -835,12 +795,11 @@ export function OlympiadesAdmin() {
                     {submissions?.captains.map((c, i) => (
                       <tr key={c.id ?? i}>
                         <td className="px-3 py-2 font-bold">{c.filiere}</td>
-                        <td className="px-3 py-2 font-semibold">
-                          {c.captainName}
-                        </td>
+                        <td className="px-3 py-2 font-semibold">{c.captainName}</td>
                         <td className="px-3 py-2">{c.captainPhone}</td>
                         <td className="px-3 py-2 text-[11px] text-muted-foreground">
-                          Foot: {c.footRef || "-"} | Volley: {c.volleyRef || "-"} | Basket: {c.basketRef || "-"}
+                          Foot: {c.footRef || "-"} | Volley: {c.volleyRef || "-"} | Basket:{" "}
+                          {c.basketRef || "-"}
                         </td>
                         <td className="px-3 py-2 text-[11px] text-muted-foreground">
                           Relais: {c.relaisRunners || "-"} | Corde: {c.cordeSquad || "-"}

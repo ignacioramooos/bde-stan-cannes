@@ -7,7 +7,7 @@ import {
   buildTicketEmailSubject,
   buildTicketEmailText,
   DEFAULT_PUBLIC_ORIGIN,
-  isSameParisDay,
+  isSameCannesDay,
   resolvePublicOrigin,
   type TicketEmailKind,
   type TicketEmailPayload,
@@ -97,7 +97,7 @@ async function performSendTicketEmail(
       }
       // If the buyer just purchased today and already received their QR confirmation email today,
       // skip redundant same-day J-0 reminder so event-day purchases + reminders stay within 300/day quota.
-      if (!opts.includeSameDayConfirmations && isSameParisDay(payload.confirmation_sent_at)) {
+      if (!opts.includeSameDayConfirmations && isSameCannesDay(payload.confirmation_sent_at)) {
         return { sent: false, reason: "confirmed_today" };
       }
     }
@@ -115,7 +115,12 @@ async function performSendTicketEmail(
     [payload.first_name, payload.last_name].filter(Boolean).join(" ").trim() || undefined;
   const publicOrigin = resolvePublicOrigin(opts.origin ?? DEFAULT_PUBLIC_ORIGIN);
   const subject = buildTicketEmailSubject(payload, kind);
-  const htmlContent = buildTicketEmailHtml(payload, kind, publicOrigin, (await import("./wallet.server")).walletAvailability());
+  const htmlContent = buildTicketEmailHtml(
+    payload,
+    kind,
+    publicOrigin,
+    (await import("./wallet-config.server")).walletAvailability(),
+  );
   const textContent = buildTicketEmailText(payload, kind, publicOrigin);
   const attachmentName = buildTicketAttachmentName(payload.event_title, payload.ticket_id);
 
@@ -142,9 +147,7 @@ async function performSendTicketEmail(
     const errBody = await res.text();
     console.error(`Brevo send failed [${res.status}]: ${errBody}`);
     const quotaExceeded =
-      res.status === 402 ||
-      res.status === 429 ||
-      /quota|credit|limit/i.test(errBody);
+      res.status === 402 || res.status === 429 || /quota|credit|limit/i.test(errBody);
     return {
       sent: false,
       reason: quotaExceeded ? "brevo_quota_exceeded" : `brevo_${res.status}`,
@@ -214,7 +217,7 @@ async function assertAdmin(accessToken: string) {
 
 /** Idempotently ensures the buyer's confirmation email was sent (used for free tickets or fallback reconciliation). */
 export const ensureMyTicketConfirmationEmail = createServerFn({ method: "POST" })
-  .inputValidator((d: { accessToken: string; ticketId: string; origin?: string }) => {
+  .validator((d: { accessToken: string; ticketId: string; origin?: string }) => {
     if (!d?.accessToken || !UUID_RE.test(d.ticketId ?? "")) throw new Error("Requête invalide");
     return d;
   })
@@ -240,7 +243,7 @@ export const ensureMyTicketConfirmationEmail = createServerFn({ method: "POST" }
 
 /** Lets a signed-in user explicitly resend their own paid ticket by email. */
 export const resendMyTicketEmail = createServerFn({ method: "POST" })
-  .inputValidator((d: { accessToken: string; ticketId: string; origin?: string }) => {
+  .validator((d: { accessToken: string; ticketId: string; origin?: string }) => {
     if (!d?.accessToken || !UUID_RE.test(d.ticketId ?? "")) throw new Error("Requête invalide");
     return d;
   })
@@ -273,7 +276,7 @@ export const resendMyTicketEmail = createServerFn({ method: "POST" })
 
 /** Admin: inspect live Brevo configuration and remaining daily send quota. */
 export const adminGetEmailStatus = createServerFn({ method: "POST" })
-  .inputValidator((d: { accessToken: string }) => {
+  .validator((d: { accessToken: string }) => {
     if (!d?.accessToken) throw new Error("Requête invalide");
     return d;
   })
@@ -331,7 +334,7 @@ export const adminGetEmailStatus = createServerFn({ method: "POST" })
 
 /** Admin: resend a single ticket email (confirmation or reminder). */
 export const adminSendTicketEmail = createServerFn({ method: "POST" })
-  .inputValidator(
+  .validator(
     (d: { accessToken: string; ticketId: string; kind: TicketEmailKind; origin?: string }) => {
       if (!d?.accessToken || !UUID_RE.test(d.ticketId ?? "")) throw new Error("Requête invalide");
       if (d.kind !== "confirmation" && d.kind !== "reminder") throw new Error("Type invalide");
@@ -353,7 +356,7 @@ export const adminSendTicketEmail = createServerFn({ method: "POST" })
  * Keeps each invocation well below Cloudflare Workers' 50-subrequest limit and allows live progress UI for 300+ attendees.
  */
 export const adminSendTicketBatch = createServerFn({ method: "POST" })
-  .inputValidator(
+  .validator(
     (d: {
       accessToken: string;
       ticketIds: string[];
@@ -405,7 +408,7 @@ export const adminSendTicketBatch = createServerFn({ method: "POST" })
 
 /** Admin: send J-0 reminder emails for an event (capped per call for Worker safety; prefer adminSendTicketBatch for 300+). */
 export const adminSendEventReminders = createServerFn({ method: "POST" })
-  .inputValidator(
+  .validator(
     (d: {
       accessToken: string;
       eventId: string;

@@ -6,16 +6,29 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { PollCard } from "./PollCard";
 
-export function PollList({ limit, openOnly = false, emptyText }: { limit?: number; openOnly?: boolean; emptyText?: string }) {
-  const { data, isLoading } = usePolls();
+export function PollList({
+  limit,
+  openOnly = false,
+  emptyText,
+}: {
+  limit?: number;
+  openOnly?: boolean;
+  emptyText?: string;
+}) {
+  const { data, isLoading, isError, refetch } = usePolls();
   const { access, session, isAdmin } = useAuth();
   const qc = useQueryClient();
   const userId = session?.user.id;
-  const { data: myVotes = [] } = useQuery<{ poll_id: string; option_id: string; created_at: string }[]>({
+  const { data: myVotes = [] } = useQuery<
+    { poll_id: string; option_id: string; created_at: string }[]
+  >({
     queryKey: ["my_votes", userId],
     enabled: !!userId && !!supabase,
     queryFn: async () => {
-      const { data } = await (supabase as any).from("poll_responses").select("poll_id,option_id,created_at").eq("user_id", userId);
+      const { data } = await supabase
+        .from("poll_responses")
+        .select("poll_id,option_id,created_at")
+        .eq("user_id", userId!);
       return data ?? [];
     },
   });
@@ -25,12 +38,29 @@ export function PollList({ limit, openOnly = false, emptyText }: { limit?: numbe
     qc.invalidateQueries({ queryKey: ["my_votes"] });
     qc.invalidateQueries({ queryKey: ["admin_votes"] });
   };
+  if (isError)
+    return (
+      <p>
+        Votes indisponibles.{" "}
+        <button className="underline" onClick={() => void refetch()}>
+          Réessayer
+        </button>
+      </p>
+    );
   if (isLoading) return <Skeleton className="h-48 w-full" />;
   const polls = (data ?? []).filter((p) => !openOnly || !p.isClosed).slice(0, limit);
   if (!polls.length)
-    return <p className="rounded-xl bg-muted/60 px-6 py-8 text-muted-foreground">{emptyText ?? "Aucun sondage pour l'instant. Les prochains votes du BDE apparaîtront ici."}</p>;
+    return (
+      <p className="rounded-xl bg-muted/60 px-6 py-8 text-muted-foreground">
+        {emptyText ?? "Aucun sondage pour l'instant. Les prochains votes du BDE apparaîtront ici."}
+      </p>
+    );
   return (
-    <div className={limit === 1 ? "" : "divide-y divide-border border-y border-border [&>article]:py-10"}>
+    <div
+      className={
+        limit === 1 ? "" : "divide-y divide-border border-y border-border [&>article]:py-10"
+      }
+    >
       {polls.map((poll) => (
         <PollCard
           key={`${poll.id}-${myVotes.find((v) => v.poll_id === poll.id)?.option_id ?? "none"}`}
@@ -43,7 +73,7 @@ export function PollList({ limit, openOnly = false, emptyText }: { limit?: numbe
           votedAt={myVotes.find((v) => v.poll_id === poll.id)?.created_at}
           onChange={async (pollId, optionId) => {
             if (!supabase || !userId) return false;
-            const { data, error } = await (supabase as any)
+            const { data, error } = await supabase
               .from("poll_responses")
               .update({ option_id: optionId })
               .eq("poll_id", pollId)
@@ -60,11 +90,15 @@ export function PollList({ limit, openOnly = false, emptyText }: { limit?: numbe
           }}
           onVote={async (pollId, optionId) => {
             if (!supabase || !userId) return false;
-            const { error } = await (supabase as any)
+            const { error } = await supabase
               .from("poll_responses")
               .insert({ poll_id: pollId, option_id: optionId, user_id: userId });
             if (error) {
-              toast.error(error.code === "23505" ? "Tu as déjà voté à ce sondage." : "Vote non enregistré : " + error.message);
+              toast.error(
+                error.code === "23505"
+                  ? "Tu as déjà voté à ce sondage."
+                  : "Vote non enregistré : " + error.message,
+              );
               qc.invalidateQueries({ queryKey: ["my_votes"] });
               return false;
             }

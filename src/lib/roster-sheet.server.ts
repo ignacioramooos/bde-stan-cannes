@@ -1,4 +1,11 @@
-import { EXTERNES_RANGE, parseExternesTab, parseRosterTab, ROSTER_CLASS_TABS, ROSTER_SHEET_ID, type RosterSheetRow } from "./roster-sheet";
+import {
+  EXTERNES_RANGE,
+  parseExternesTab,
+  parseRosterTab,
+  ROSTER_CLASS_TABS,
+  ROSTER_SHEET_ID,
+  type RosterSheetRow,
+} from "./roster-sheet";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_sheets/v4";
 
@@ -6,7 +13,9 @@ export async function readRosterSheet(): Promise<{ rows: RosterSheetRow[] } | { 
   const lk = process.env["LOVABLE_API_KEY"];
   const sk = process.env["GOOGLE_SHEETS_API_KEY"];
   if (!lk || !sk) return { error: "Google Sheet non connecté" };
-  const qs = ROSTER_CLASS_TABS.map((t) => `ranges=${t}!B2:G300`).join("&") + `&ranges=${EXTERNES_RANGE}!B2:F300`;
+  const qs =
+    ROSTER_CLASS_TABS.map((t) => `ranges=${t}!B2:G300`).join("&") +
+    `&ranges=${EXTERNES_RANGE}!B2:F300`;
   const res = await fetch(`${GATEWAY_URL}/spreadsheets/${ROSTER_SHEET_ID}/values:batchGet?${qs}`, {
     headers: { Authorization: `Bearer ${lk}`, "X-Connection-Api-Key": sk },
   });
@@ -17,7 +26,9 @@ export async function readRosterSheet(): Promise<{ rows: RosterSheetRow[] } | { 
   }
   const json = (await res.json()) as { valueRanges?: { values?: string[][] }[] };
   const rows: RosterSheetRow[] = [];
-  ROSTER_CLASS_TABS.forEach((tab, i) => rows.push(...parseRosterTab(tab, json.valueRanges?.[i]?.values ?? [])));
+  ROSTER_CLASS_TABS.forEach((tab, i) =>
+    rows.push(...parseRosterTab(tab, json.valueRanges?.[i]?.values ?? [])),
+  );
   rows.push(...parseExternesTab(json.valueRanges?.[ROSTER_CLASS_TABS.length]?.values ?? []));
   if (rows.length < 50) return { error: `Seulement ${rows.length} élèves lus — synchro annulée` };
   return { rows };
@@ -44,10 +55,17 @@ export async function appendExterneToSheet(
   const sk = process.env["GOOGLE_SHEETS_API_KEY"];
   if (!lk || !sk) return { ok: false, error: "Google Sheet non connecté" };
 
-  const headers = { Authorization: `Bearer ${lk}`, "X-Connection-Api-Key": sk, "Content-Type": "application/json" };
-  const readRes = await fetch(`${GATEWAY_URL}/spreadsheets/${ROSTER_SHEET_ID}/values/${EXTERNES_RANGE}!B2:D300`, {
-    headers: { Authorization: `Bearer ${lk}`, "X-Connection-Api-Key": sk },
-  });
+  const headers = {
+    Authorization: `Bearer ${lk}`,
+    "X-Connection-Api-Key": sk,
+    "Content-Type": "application/json",
+  };
+  const readRes = await fetch(
+    `${GATEWAY_URL}/spreadsheets/${ROSTER_SHEET_ID}/values/${EXTERNES_RANGE}!B2:D300`,
+    {
+      headers: { Authorization: `Bearer ${lk}`, "X-Connection-Api-Key": sk },
+    },
+  );
   if (!readRes.ok) return { ok: false, error: `Lecture Sheet ${readRes.status}` };
 
   const readJson = (await readRes.json()) as { values?: string[][] };
@@ -106,11 +124,14 @@ export async function appendExterneToSheet(
     }
   }
 
-  const writeRes = await fetch(`${GATEWAY_URL}/spreadsheets/${ROSTER_SHEET_ID}/values:batchUpdate`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ valueInputOption: "USER_ENTERED", data: updates }),
-  });
+  const writeRes = await fetch(
+    `${GATEWAY_URL}/spreadsheets/${ROSTER_SHEET_ID}/values:batchUpdate`,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ valueInputOption: "USER_ENTERED", data: updates }),
+    },
+  );
   if (!writeRes.ok) {
     const body = await writeRes.text();
     console.error(`Externe Sheet mirror failed [${writeRes.status}]: ${body}`);

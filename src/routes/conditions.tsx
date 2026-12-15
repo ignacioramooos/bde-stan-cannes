@@ -20,10 +20,39 @@ export const Route = createFileRoute("/conditions")({
 });
 
 const sections: LegalSection[] = [
-  { title: "Accès", body: ["L'espace élèves est réservé aux élèves de Stanislas Cannes. Chaque compte est validé par le BDE, qui peut refuser ou retirer l'accès."] },
-  { title: "Compte", body: ["Un compte par élève. Tu es responsable de ce qui est fait avec ton compte ; ne partage pas tes identifiants."] },
-  { title: "Comportement", body: ["Pas d'insultes, de harcèlement, de contenus discriminatoires, ni d'informations personnelles sur d'autres personnes. Cela vaut aussi pour le forum anonyme.", "Le BDE peut supprimer un message et suspendre un compte en cas d'abus."] },
-  { title: "Votes", body: ["Un seul vote par élève et par sondage. Toute tentative de fausser un vote entraîne la suspension du compte."] },
-  { title: "Documents partagés", body: ["Ne partage que des documents que tu as le droit de diffuser. Le BDE peut retirer tout document sur demande."] },
-  { title: "Modifications", body: ["Ces conditions peuvent évoluer ; la version en ligne est celle qui s'applique."] },
+  {
+    title: "Accès",
+    body: [
+      "L'espace élèves est réservé aux élèves de Stanislas Cannes. Chaque compte est validé par le BDE, qui peut refuser ou retirer l'accès.",
+    ],
+  },
+  {
+    title: "Compte",
+    body: [
+      "Un compte par élève. Tu es responsable de ce qui est fait avec ton compte ; ne partage pas tes identifiants.",
+    ],
+  },
+  {
+    title: "Comportement",
+    body: [
+      "Pas d'insultes, de harcèlement, de contenus discriminatoires, ni d'informations personnelles sur d'autres personnes. Cela vaut aussi pour le forum anonyme.",
+      "Le BDE peut supprimer un message et suspendre un compte en cas d'abus.",
+    ],
+  },
+  {
+    title: "Votes",
+    body: [
+      "Un seul vote par élève et par sondage. Toute tentative de fausser un vote entraîne la suspension du compte.",
+    ],
+  },
+  {
+    title: "Documents partagés",
+    body: [
+      "Ne partage que des documents que tu as le droit de diffuser. Le BDE peut retirer tout document sur demande.",
+    ],
+  },
+  {
+    title: "Modifications",
+    body: ["Ces conditions peuvent évoluer ; la version en ligne est celle qui s'applique."],
+  },
 ];
