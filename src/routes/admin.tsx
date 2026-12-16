@@ -11,6 +11,7 @@ import { OlympiadesAdmin } from "@/components/bde/olympiades/OlympiadesAdmin";
 import { supabase } from "@/lib/supabase";
 import { CheckinsAdmin } from "@/components/bde/admin/CheckinsAdmin";
 import { FormsAdmin } from "@/components/bde/admin/FormsAdmin";
+import { BirthdaysAdmin } from "@/components/bde/admin/BirthdaysAdmin";
 
 export const Route = createFileRoute("/admin")({
   staticData: { sitemap: false },
@@ -52,6 +53,7 @@ export const Route = createFileRoute("/admin")({
 const TABS = [
   ["apercu", "Aperçu"],
   ["comptes", "Comptes"],
+  ["anniversaires", "Anniversaires"],
   ["olympiades", "Olympiades"],
   ["formulaires", "Formulaires"],
   ["sondages", "Sondages"],
@@ -116,6 +118,9 @@ function AdminPage() {
           </TabsContent>
           <TabsContent value="comptes">
             <AccountsManager />
+          </TabsContent>
+          <TabsContent value="anniversaires">
+            <BirthdaysAdmin />
           </TabsContent>
           <TabsContent value="olympiades">
             <OlympiadesAdmin />

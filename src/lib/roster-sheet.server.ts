@@ -14,8 +14,8 @@ export async function readRosterSheet(): Promise<{ rows: RosterSheetRow[] } | { 
   const sk = process.env["GOOGLE_SHEETS_API_KEY"];
   if (!lk || !sk) return { error: "Google Sheet non connecté" };
   const qs =
-    ROSTER_CLASS_TABS.map((t) => `ranges=${t}!B2:G300`).join("&") +
-    `&ranges=${EXTERNES_RANGE}!B2:F300`;
+    ROSTER_CLASS_TABS.map((t) => `ranges=${t}!B2:H300`).join("&") +
+    `&ranges=${EXTERNES_RANGE}!B2:G300`;
   const res = await fetch(`${GATEWAY_URL}/spreadsheets/${ROSTER_SHEET_ID}/values:batchGet?${qs}`, {
     headers: { Authorization: `Bearer ${lk}`, "X-Connection-Api-Key": sk },
   });

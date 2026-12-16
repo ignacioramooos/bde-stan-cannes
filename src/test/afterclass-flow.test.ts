@@ -21,7 +21,7 @@ describe("after-class quick purchase", () => {
     expect(toClassOption("STS-1-MCO")).toBe("STS1");
     expect(toClassOption("Non-Stan")).toBe("EXT");
     expect(toClassOption("Pas à Stanislas")).toBe("EXT");
-    expect(toClassOption("L3")).toBe("");
+    expect(toClassOption("L3")).toBe("L3");
   });
   it("splits a Google full name when given/family names are missing", () => {
     expect(splitGoogleName({ full_name: "Juan Ignacio Ramos" })).toEqual({

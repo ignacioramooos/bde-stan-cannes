@@ -32,6 +32,7 @@ it("exporte les entrées payées et utilisées, et distingue les mineurs", async
     "BL 2",
     "BTS 1",
     "BTS 2",
+    "L3",
     "Non-Stan",
   ]);
   expect(columns[0]).toMatchObject({ "ECG 1": "[MINEUR] Éva", "Non-Stan": "Ana" });

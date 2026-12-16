@@ -12,6 +12,7 @@ export const CLASS_OPTIONS: { value: string; label: string }[] = [
   { value: "BL2", label: "BL 2" },
   { value: "STS1", label: "BTS 1" },
   { value: "STS2", label: "BTS 2" },
+  { value: "L3", label: "L3" },
   { value: "EXT", label: "Pas à Stanislas" },
 ];
 
