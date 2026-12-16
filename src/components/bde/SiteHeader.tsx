@@ -199,7 +199,17 @@ export function SiteFooter() {
           )}
         </nav>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-border pt-5 text-xs text-muted-foreground">
-          <p className="mr-auto max-sm:w-full">BDE Institut Stanislas Cannes · 2026–2027</p>
+          <p className="mr-auto max-sm:w-full">
+            BDE Institut Stanislas Cannes · 2026–2027 · Développé par{" "}
+            <a
+              href="https://juanignacioramos.com"
+              target="_blank"
+              rel="noopener noreferrer author"
+              className="underline underline-offset-4 hover:text-foreground transition-colors"
+            >
+              Juan Ignacio Ramos
+            </a>
+          </p>
           {NAV_LINKS.filter((l) => l.group === "legal").map((l) => (
             <Link key={l.to} to={l.to}>
               {l.label}

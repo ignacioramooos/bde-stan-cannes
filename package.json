@@ -1,6 +1,10 @@
 {
   "name": "tanstack_start_ts",
   "private": true,
+  "author": {
+    "name": "Juan Ignacio Ramos",
+    "url": "https://juanignacioramos.com"
+  },
   "sideEffects": false,
   "type": "module",
   "scripts": {

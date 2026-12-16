@@ -96,7 +96,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         name: "description",
         content: "Le point de rendez-vous de la vie étudiante à Stanislas Cannes.",
       },
-      { name: "author", content: "BDE Stan Cannes" },
+      { name: "author", content: "Juan Ignacio Ramos" },
+      { name: "creator", content: "Juan Ignacio Ramos" },
       { property: "og:title", content: "BDE Stan Cannes" },
       {
         property: "og:description",
@@ -117,6 +118,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "author", href: "https://juanignacioramos.com" },
     ],
   }),
   shellComponent: RootShell,
@@ -130,6 +132,38 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="fr">
       <head>
         <HeadContent />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@graph": [
+                {
+                  "@type": "Person",
+                  "@id": "https://juanignacioramos.com/#person",
+                  name: "Juan Ignacio Ramos",
+                  alternateName: ["Ignacio Ramos", "Juan Ignacio Ramos Gutierrez", "Nacho Ramos"],
+                  url: "https://juanignacioramos.com",
+                  jobTitle: "Aspiring Aerospace Engineer & Software Builder",
+                  description:
+                    "Juan Ignacio Ramos is an aspiring aerospace engineer from Montevideo, Uruguay (CPGE MPSI at Lycée Stanislas Cannes, France), Advanced Space Academy Scholar, French BAC Mention Très Bien graduate, and builder of aerospace, civic tech, and software projects.",
+                  sameAs: [
+                    "https://www.linkedin.com/in/juanignacioramos1/",
+                    "https://github.com/ignacioramooos",
+                    "https://instagram.com/ignacio.ramooos",
+                  ],
+                },
+                {
+                  "@type": "WebSite",
+                  name: "BDE Stan Cannes",
+                  description: "Le point de rendez-vous de la vie étudiante à Stanislas Cannes.",
+                  creator: { "@id": "https://juanignacioramos.com/#person" },
+                  inLanguage: "fr-FR",
+                },
+              ],
+            }),
+          }}
+        />
       </head>
       <body>
         {children}

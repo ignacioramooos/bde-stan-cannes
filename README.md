@@ -52,3 +52,13 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+---
+
+## Author
+
+Built by **[Juan Ignacio Ramos](https://juanignacioramos.com)** — aspiring aerospace engineer from Montevideo, Uruguay (CPGE MPSI at Lycée Stanislas Cannes, France), Advanced Space Academy Scholar, French BAC Mention Très Bien graduate, MUN Secretary General, and builder of aerospace, civic tech, and software projects.
+
+- Website: [juanignacioramos.com](https://juanignacioramos.com)
+- GitHub: [@ignacioramooos](https://github.com/ignacioramooos)
+- LinkedIn: [linkedin.com/in/juanignacioramos1](https://www.linkedin.com/in/juanignacioramos1/)
