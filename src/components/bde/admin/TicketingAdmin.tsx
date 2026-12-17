@@ -39,7 +39,15 @@ import {
   adminSendTicketBatch,
   adminSendTicketEmail,
 } from "@/lib/ticket-email.functions";
-import { rowsToCsv, rowsToXlsx, ticketAgeColumns } from "@/lib/admin-exports";
+import {
+  allRows,
+  buildRosterAgeLookup,
+  resolveTicketAge,
+  rowsToCsv,
+  rowsToXlsx,
+  ticketAgeColumns,
+  type RosterAgeLookup,
+} from "@/lib/admin-exports";
 import {
   matchRowsToCandidates,
   parseSpreadsheetBuffer,
@@ -104,11 +112,14 @@ function useProfiles() {
   return useQuery<Map<string, P>>({
     queryKey: ["admin_profiles_map"],
     queryFn: async () => {
-      const { data, error } = await db
-        .from("profiles")
-        .select("id,email,first_name,last_name,class_track,adhesion_status,age");
-      if (error) throw error;
-      return new Map((data ?? []).map((p: P) => [p.id, p]));
+      const data = await allRows((a, b) =>
+        db
+          .from("profiles")
+          .select("id,email,first_name,last_name,class_track,adhesion_status,age")
+          .order("id")
+          .range(a, b),
+      );
+      return new Map((data as P[]).map((p) => [p.id, p]));
     },
   });
 }
@@ -116,12 +127,40 @@ function useProfiles() {
 function useAdminRoster() {
   return useQuery<RosterEntry[]>({
     queryKey: ["admin_roster_list"],
+    queryFn: async () =>
+      (await allRows((a, b) => db.rpc("admin_list_roster").order("id").range(a, b))) as RosterEntry[],
+  });
+}
+
+function useRosterAges(roster: RosterEntry[]): RosterAgeLookup {
+  const { data: demographics = [] } = useQuery<Array<{ id: number; age: number | null }>>({
+    queryKey: ["admin_roster_demographics"],
     queryFn: async () => {
-      const { data, error } = await db.rpc("admin_list_roster");
-      if (error) throw error;
-      return (data ?? []) as RosterEntry[];
+      try {
+        return (await allRows((a, b) =>
+          db.rpc("admin_roster_demographics").order("id").range(a, b),
+        )) as Array<{ id: number; age: number | null }>;
+      } catch {
+        return [];
+      }
     },
   });
+  const { data: links = [] } = useQuery<Array<{ roster_id: number; profile_id: string }>>({
+    queryKey: ["admin_roster_links"],
+    queryFn: async () => {
+      try {
+        return (await allRows((a, b) =>
+          db.rpc("admin_roster_links").order("roster_id").range(a, b),
+        )) as Array<{ roster_id: number; profile_id: string }>;
+      } catch {
+        return [];
+      }
+    },
+  });
+  return useMemo(
+    () => buildRosterAgeLookup(roster, demographics, links),
+    [roster, demographics, links],
+  );
 }
 
 function download(data: BlobPart, type: string, filename: string) {
@@ -130,7 +169,7 @@ function download(data: BlobPart, type: string, filename: string) {
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function toDatetimeLocalValue(iso: string | null | undefined): string {
@@ -150,6 +189,7 @@ export function EventsAdmin() {
   const [syncingSheet, setSyncingSheet] = useState(false);
   const { data: profiles } = useProfiles();
   const { data: roster = [] } = useAdminRoster();
+  const rosterAges = useRosterAges(roster);
 
   useEffect(() => {
     if (!supabase || autoSyncedRef.current) return;
@@ -299,6 +339,7 @@ export function EventsAdmin() {
           tickets={data.tickets.filter((t) => t.event_id === ev.id)}
           profiles={profiles}
           roster={roster}
+          rosterAges={rosterAges}
           onChange={refresh}
         />
       ))}
@@ -549,6 +590,7 @@ function EventBlock({
   tickets,
   profiles,
   roster,
+  rosterAges,
   onChange,
 }: {
   event: EventRow;
@@ -556,6 +598,7 @@ function EventBlock({
   tickets: TicketRow[];
   profiles: Map<string, P> | undefined;
   roster: RosterEntry[];
+  rosterAges: RosterAgeLookup;
   onChange: () => void;
 }) {
   const [editingEvent, setEditingEvent] = useState(false);
@@ -645,20 +688,37 @@ function EventBlock({
     });
   }, [active, profiles, tierById]);
 
-  const { data: ages, isPending: agesPending, isError: agesError } = useQuery({
+  const { data: ages } = useQuery({
     queryKey: ["admin_ticket_ages", event.id],
     queryFn: async () => {
-      const { data, error } = await db.rpc("admin_event_checkins", { _event: event.id });
-      if (error) throw error;
-      return new Map<string, number | null>(
-        ((data ?? []) as { ticket_id: string; age: number | null }[]).map((r) => [
-          r.ticket_id,
-          r.age,
-        ]),
-      );
+      try {
+        const data = await allRows((a, b) =>
+          db.rpc("admin_event_checkins", { _event: event.id }).order("ticket_id").range(a, b),
+        );
+        return new Map<string, number | null>(
+          (data as { ticket_id: string; age: number | null }[]).map((r) => [
+            r.ticket_id,
+            r.age,
+          ]),
+        );
+      } catch {
+        return new Map<string, number | null>();
+      }
     },
   });
-  const ageOf = (t: TicketRow) => ages?.get(t.id) ?? ticketHolder(t, profiles).age ?? null;
+  const ageOf = (t: TicketRow) => {
+    const p = t.user_id ? profiles?.get(t.user_id) : undefined;
+    return resolveTicketAge({
+      ticketId: t.id,
+      userId: t.user_id,
+      profileAge: p?.age,
+      guestAge: t.guest_age,
+      firstName: p?.first_name ?? t.guest_first_name,
+      lastName: p?.last_name ?? t.guest_last_name,
+      checkinAges: ages,
+      rosterAges,
+    });
+  };
   const filteredTickets = active.filter((t) => {
     if (ticketStatus === "cash_pending") {
       if (!(t.status === "reserved" && t.payment_method === "cash")) return false;
@@ -865,34 +925,43 @@ function EventBlock({
     setSelectedTicketsByRow({});
   }
 
+  const [exporting, setExporting] = useState(false);
+
   async function exportRows(kind: "csv" | "xlsx") {
-    const rows = active.map((t) => {
-      const h = ticketHolder(t, profiles);
-      const tr = tierById.get(t.tier_id);
-      return {
-        Nom: h.name,
-        Email: h.email,
-        Classe: classLabel(h.classTrack),
-        ...ticketAgeColumns(ageOf(t)),
-        Adhérent: h.adherent ? "Oui" : "Non",
-        Tarif: tr?.name ?? "",
-        "Prix (€)": tr ? tr.price_cents / 100 : 0,
-        Paiement:
-          t.payment_method === "cash"
-            ? "Espèces"
-            : t.payment_method === "free"
-              ? "Gratuit"
-              : "HelloAsso",
-        Statut: TICKET_STATUS_LABEL[t.status],
-      };
-    });
-    if (kind === "csv") download(rowsToCsv(rows), "text/csv", `billets-${event.title}.csv`);
-    else
-      download(
-        (await rowsToXlsx(rows)) as BlobPart,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        `billets-${event.title}.xlsx`,
-      );
+    setExporting(true);
+    try {
+      const rows = active.map((t) => {
+        const h = ticketHolder(t, profiles);
+        const tr = tierById.get(t.tier_id);
+        return {
+          Nom: h.name,
+          Email: h.email,
+          Classe: classLabel(h.classTrack),
+          ...ticketAgeColumns(ageOf(t)),
+          Adhérent: h.adherent ? "Oui" : "Non",
+          Tarif: tr?.name ?? "",
+          "Prix (€)": tr ? tr.price_cents / 100 : 0,
+          Paiement:
+            t.payment_method === "cash"
+              ? "Espèces"
+              : t.payment_method === "free"
+                ? "Gratuit"
+                : "HelloAsso",
+          Statut: TICKET_STATUS_LABEL[t.status],
+        };
+      });
+      if (kind === "csv") download(rowsToCsv(rows), "text/csv", `billets-${event.title}.csv`);
+      else
+        download(
+          (await rowsToXlsx(rows)) as BlobPart,
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          `billets-${event.title}.xlsx`,
+        );
+    } catch {
+      toast.error("Export impossible. Réessaie.");
+    } finally {
+      setExporting(false);
+    }
   }
 
   const [batchProgress, setBatchProgress] = useState<{
@@ -1047,10 +1116,10 @@ function EventBlock({
               ? `Envoi ${batchProgress.done}/${batchProgress.total}…`
               : `Rappel J-0 (${reminderTargetIds.length})`}
           </Button>
-          <Button size="sm" variant="outline" disabled={agesPending || agesError || !profiles} onClick={() => exportRows("csv")}>
+          <Button size="sm" variant="outline" disabled={exporting || !profiles} onClick={() => void exportRows("csv")}>
             CSV
           </Button>
-          <Button size="sm" variant="outline" disabled={agesPending || agesError || !profiles} onClick={() => exportRows("xlsx")}>
+          <Button size="sm" variant="outline" disabled={exporting || !profiles} onClick={() => void exportRows("xlsx")}>
             XLSX
           </Button>
           <Button

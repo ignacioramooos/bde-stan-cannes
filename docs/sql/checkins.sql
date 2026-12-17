@@ -11,8 +11,11 @@ returns jsonb language sql stable security definer set search_path = public, pri
     'adherent', p.adhesion_status)
   from public.profiles p
   left join lateral (select age, gender from private.student_roster r
-     where r.norm_first_name = public.normalize_student_name(p.first_name)
-       and r.norm_last_name = public.normalize_student_name(p.last_name) limit 1) r on true
+     where r.profile_id = p.id
+        or (r.norm_first_name = public.normalize_student_name(p.first_name)
+            and r.norm_last_name = public.normalize_student_name(p.last_name))
+     order by (r.profile_id = p.id) desc nulls last
+     limit 1) r on true
   where p.id = _user
 $$;
 

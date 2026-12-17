@@ -1,5 +1,6 @@
 import { classLabel, CLASS_OPTIONS, toClassOption } from "./afterclass-flow";
 import { isMinor } from "./minor";
+import { normalizeNameToken } from "./name-matching";
 import type { CheckinRow } from "./door";
 import type { HoodieOrder } from "./bde-modules-mock";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -259,4 +260,61 @@ export function hoodieOrdersToRows(
     Taille: o.size,
     "Prix (€)": o.price,
   }));
+}
+
+export type RosterAgeLookup = {
+  byProfileId: Map<string, number>;
+  byName: Map<string, number | null>;
+};
+
+export function buildRosterAgeLookup(
+  roster: Array<{ id: number; first_name: string | null; last_name: string | null }>,
+  demographics: Array<{ id: number; age: number | null }>,
+  links: Array<{ roster_id: number; profile_id: string }>,
+): RosterAgeLookup {
+  const ageByRosterId = new Map<number, number>();
+  for (const d of demographics) {
+    if (d.age != null) ageByRosterId.set(d.id, d.age);
+  }
+  const byProfileId = new Map<string, number>();
+  for (const link of links) {
+    const age = ageByRosterId.get(link.roster_id);
+    if (age != null) byProfileId.set(link.profile_id, age);
+  }
+  const byName = new Map<string, number | null>();
+  for (const r of roster) {
+    const age = ageByRosterId.get(r.id);
+    if (age == null) continue;
+    const key = `${normalizeNameToken(r.first_name)}|${normalizeNameToken(r.last_name)}`;
+    if (key === "|") continue;
+    if (!byName.has(key)) byName.set(key, age);
+    else if (byName.get(key) !== age) byName.set(key, null);
+  }
+  return { byProfileId, byName };
+}
+
+export function resolveTicketAge(input: {
+  ticketId: string;
+  userId: string | null;
+  profileAge: number | null | undefined;
+  guestAge: number | null | undefined;
+  firstName: string | null | undefined;
+  lastName: string | null | undefined;
+  checkinAges?: Map<string, number | null> | undefined;
+  rosterAges?: RosterAgeLookup | undefined;
+}): number | null {
+  const fromCheckin = input.checkinAges?.get(input.ticketId);
+  if (fromCheckin != null) return fromCheckin;
+  if (input.profileAge != null) return input.profileAge;
+  if (input.guestAge != null) return input.guestAge;
+  if (input.userId) {
+    const fromLink = input.rosterAges?.byProfileId.get(input.userId);
+    if (fromLink != null) return fromLink;
+  }
+  const key = `${normalizeNameToken(input.firstName)}|${normalizeNameToken(input.lastName)}`;
+  if (key !== "|") {
+    const fromName = input.rosterAges?.byName.get(key);
+    if (fromName != null) return fromName;
+  }
+  return null;
 }

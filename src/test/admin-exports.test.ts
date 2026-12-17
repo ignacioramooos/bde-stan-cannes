@@ -1,5 +1,14 @@
 import { it, expect } from "vitest";
-import { participantRows, rosterRows, rowsToCsv, rowsToXlsx, allRows, ticketAgeColumns } from "@/lib/admin-exports";
+import {
+  participantRows,
+  rosterRows,
+  rowsToCsv,
+  rowsToXlsx,
+  allRows,
+  ticketAgeColumns,
+  buildRosterAgeLookup,
+  resolveTicketAge,
+} from "@/lib/admin-exports";
 import type { CheckinRow } from "@/lib/door";
 const sample = {
   name: "Éva",
@@ -85,4 +94,64 @@ it("récupère toutes les pages du roster", async () => {
   expect(await allRows(async (a, b) => ({ data: items.slice(a, b + 1), error: null }))).toEqual(
     items,
   );
+});
+it("résout l'âge des billets via check-in, profil, invité, lien roster ou nom sans deviner les homonymes", () => {
+  const rosterAges = buildRosterAgeLookup(
+    [
+      { id: 1, first_name: "Clémence", last_name: "Bétron" },
+      { id: 2, first_name: "Camille", last_name: "Martin" },
+      { id: 3, first_name: "Camille", last_name: "Martin" },
+    ],
+    [
+      { id: 1, age: 17 },
+      { id: 2, age: 18 },
+      { id: 3, age: 19 },
+    ],
+    [{ roster_id: 1, profile_id: "user-1" }],
+  );
+  expect(
+    resolveTicketAge({
+      ticketId: "t1",
+      userId: "user-1",
+      profileAge: null,
+      guestAge: null,
+      firstName: "Clemence",
+      lastName: "Betrn",
+      rosterAges,
+    }),
+  ).toBe(17);
+  expect(
+    resolveTicketAge({
+      ticketId: "t2",
+      userId: null,
+      profileAge: null,
+      guestAge: null,
+      firstName: "Clemence",
+      lastName: "Betron",
+      rosterAges,
+    }),
+  ).toBe(17);
+  expect(
+    resolveTicketAge({
+      ticketId: "t3",
+      userId: "user-2",
+      profileAge: null,
+      guestAge: null,
+      firstName: "Camille",
+      lastName: "Martin",
+      rosterAges,
+    }),
+  ).toBeNull();
+  expect(
+    resolveTicketAge({
+      ticketId: "t4",
+      userId: null,
+      profileAge: null,
+      guestAge: 18,
+      firstName: "Invité",
+      lastName: "Test",
+      checkinAges: new Map([["t4", 19]]),
+      rosterAges,
+    }),
+  ).toBe(19);
 });
