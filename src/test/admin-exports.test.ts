@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { participantRows, rosterRows, rowsToCsv, rowsToXlsx, allRows } from "@/lib/admin-exports";
+import { participantRows, rosterRows, rowsToCsv, rowsToXlsx, allRows, ticketAgeColumns } from "@/lib/admin-exports";
 import type { CheckinRow } from "@/lib/door";
 const sample = {
   name: "Éva",
@@ -9,6 +9,24 @@ const sample = {
   adherent: true,
   tier: "Adhérent",
 } as CheckinRow;
+it("includes numeric ticket ages and minor status in CSV and Excel", async () => {
+  const tickets = [
+    { Nom: "Minor", ...ticketAgeColumns(17) },
+    { Nom: "Adult", ...ticketAgeColumns(18) },
+    { Nom: "Unknown", ...ticketAgeColumns(null) },
+  ];
+  expect(tickets).toEqual([
+    { Nom: "Minor", Âge: 17, Mineur: "Oui" },
+    { Nom: "Adult", Âge: 18, Mineur: "Non" },
+    { Nom: "Unknown", Âge: "", Mineur: "À vérifier" },
+  ]);
+  const csv = rowsToCsv(tickets);
+  expect(csv).toContain('"Nom";"Âge";"Mineur"');
+  expect(csv).toContain('"Minor";"17";"Oui"');
+  const XLSX = await import("xlsx");
+  const workbook = XLSX.read(await rowsToXlsx(tickets));
+  expect(XLSX.utils.sheet_to_json(workbook.Sheets["Export BDE"]!)).toEqual(tickets);
+});
 const rows = [
   sample,
   { ...sample, age: 18, name: "Ana", status: "used", class_track: "EXT" },
@@ -35,7 +53,7 @@ it("exporte les entrées payées et utilisées, et distingue les mineurs", async
     "L3",
     "Non-Stan",
   ]);
-  expect(columns[0]).toMatchObject({ "ECG 1": "[MINEUR] Éva", "Non-Stan": "Ana" });
+  expect(columns[0]).toMatchObject({ "ECG 1": "[MINEUR] Éva · 17 ans", "Non-Stan": "Ana · 18 ans" });
   const XLSX = await import("xlsx");
   const wb = XLSX.read(await rowsToXlsx(columns));
   expect(XLSX.utils.sheet_to_json(wb.Sheets["Export BDE"]!)).toEqual(columns);

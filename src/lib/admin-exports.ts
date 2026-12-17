@@ -9,6 +9,13 @@ import type { Database, Json } from "./database.types";
 type Client = SupabaseClient<Database>;
 export type ExportRow = Record<string, string | number | boolean | null>;
 
+export function ticketAgeColumns(age: number | null | undefined): ExportRow {
+  return {
+    Âge: age ?? "",
+    Mineur: age == null ? "À vérifier" : isMinor(age) ? "Oui" : "Non",
+  };
+}
+
 function assertNoError<T>(result: { data: T; error: { message: string } | null }): T {
   if (result.error) throw new Error(`Export impossible : ${result.error.message}`);
   return result.data;
@@ -181,7 +188,8 @@ export function participantRows(checkins: CheckinRow[], byClass: boolean): Expor
     const label = classLabel(toClassOption(r.class_track)) || "Classe à vérifier";
     if (!groups.has(label)) groups.set(label, []);
     const marker = isMinor(r.age) ? "[MINEUR] " : r.age == null ? "[ÂGE À VÉRIFIER] " : "";
-    groups.get(label)!.push(marker + name(r));
+    const age = r.age == null ? "" : ` · ${r.age} ans`;
+    groups.get(label)!.push(marker + name(r) + age);
   }
   const count = Math.max(...Array.from(groups.values(), (g) => g.length));
   return Array.from({ length: count }, (_, i) =>

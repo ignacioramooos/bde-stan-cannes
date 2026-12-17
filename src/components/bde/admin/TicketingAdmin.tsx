@@ -39,7 +39,7 @@ import {
   adminSendTicketBatch,
   adminSendTicketEmail,
 } from "@/lib/ticket-email.functions";
-import { rowsToCsv, rowsToXlsx } from "@/lib/admin-exports";
+import { rowsToCsv, rowsToXlsx, ticketAgeColumns } from "@/lib/admin-exports";
 import {
   matchRowsToCandidates,
   parseSpreadsheetBuffer,
@@ -645,7 +645,7 @@ function EventBlock({
     });
   }, [active, profiles, tierById]);
 
-  const { data: ages } = useQuery({
+  const { data: ages, isPending: agesPending, isError: agesError } = useQuery({
     queryKey: ["admin_ticket_ages", event.id],
     queryFn: async () => {
       const { data, error } = await db.rpc("admin_event_checkins", { _event: event.id });
@@ -873,6 +873,7 @@ function EventBlock({
         Nom: h.name,
         Email: h.email,
         Classe: classLabel(h.classTrack),
+        ...ticketAgeColumns(ageOf(t)),
         Adhérent: h.adherent ? "Oui" : "Non",
         Tarif: tr?.name ?? "",
         "Prix (€)": tr ? tr.price_cents / 100 : 0,
@@ -1046,10 +1047,10 @@ function EventBlock({
               ? `Envoi ${batchProgress.done}/${batchProgress.total}…`
               : `Rappel J-0 (${reminderTargetIds.length})`}
           </Button>
-          <Button size="sm" variant="outline" onClick={() => exportRows("csv")}>
+          <Button size="sm" variant="outline" disabled={agesPending || agesError || !profiles} onClick={() => exportRows("csv")}>
             CSV
           </Button>
-          <Button size="sm" variant="outline" onClick={() => exportRows("xlsx")}>
+          <Button size="sm" variant="outline" disabled={agesPending || agesError || !profiles} onClick={() => exportRows("xlsx")}>
             XLSX
           </Button>
           <Button
