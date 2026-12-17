@@ -1,5 +1,9 @@
 # Roadmap
 
+## Dec 17 — cash tickets
+- [x] Record the three €23 cash payments and send QR confirmations without duplicates.
+- [x] Check Jules Renoux, Paolo Faucher and Aymeric Granier against the current connected Sheet: absent from all class tabs and Non-Stan; leave ticket classes unassigned.
+
 - [x] Remove generated imagery from the BDE page.
 - [x] Apply the uploaded guide's anti-vibe-coded recommendations where relevant.
 - [x] Verify the final page visually and technically.
