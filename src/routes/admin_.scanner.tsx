@@ -1,4 +1,4 @@
-import type { ScanResult } from "@/lib/door";
+import { isNonStanRefused, type ScanResult } from "@/lib/door";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { classLabel } from "@/lib/afterclass-flow";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -99,6 +99,10 @@ const VIEW: Record<ScanResult["result"], { title: string; tone: string; badge: s
     badge: "bg-amber-400 text-slate-950",
   },
 };
+
+function titleFor(r: ScanResult) {
+  return isNonStanRefused(r) ? "Non-Stan · Refusé" : VIEW[r.result].title;
+}
 
 function ResultIcon({ type }: { type: ScanResult["result"] }) {
   if (type === "valid") return <CheckCircle2 className="size-8 text-emerald-400" />;
@@ -432,7 +436,7 @@ function ScannerPage() {
                           </span>
                         ) : null}
                         <span className="font-display text-3xl font-bold tracking-tight">
-                          {VIEW[overlay.result].title}
+                          {titleFor(overlay)}
                         </span>
                         {overlay.name ? (
                           <span
@@ -480,13 +484,13 @@ function ScannerPage() {
                   <div className="flex items-center gap-2.5">
                     <ResultIcon type={result.result} />
                     <p className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-                      {v.title}
+                      {titleFor(result)}
                     </p>
                   </div>
                   <span
                     className={`rounded-full px-2.5 py-0.5 font-mono-meta text-[11px] font-bold uppercase ${v.badge}`}
                   >
-                    {result.result}
+                    {isNonStanRefused(result) ? "non-stan" : result.result}
                   </span>
                 </div>
                 {result.name ? (
@@ -613,7 +617,7 @@ function ScannerPage() {
                       className="flex items-center justify-between gap-3 py-2 text-xs"
                     >
                       <span className="truncate font-medium text-slate-200">
-                        {item.name || VIEW[item.result].title}
+                        {item.name || titleFor(item)}
                         {item.class_track ? ` · ${classLabel(item.class_track)}` : ""}
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
@@ -626,7 +630,7 @@ function ScannerPage() {
                                 : "bg-rose-500/20 text-rose-300"
                           }`}
                         >
-                          {item.result === "valid" ? "OK" : VIEW[item.result].title}
+                          {item.result === "valid" ? "OK" : titleFor(item)}
                         </span>
                         <span className="font-mono-meta tabular-nums text-slate-500">
                           {item.at}

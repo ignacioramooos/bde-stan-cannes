@@ -10,7 +10,12 @@ export type ScanResult = {
   used_at?: string;
   age?: number | null;
   gender?: string | null;
+  /** Set by private.check_in when the event refuses this person (docs/sql/non-stan-door.sql). */
+  blocked?: string | null;
 };
+
+/** Non-Stan guest refused at the door: the scan comes back "invalid" with blocked = "non_stan". */
+export const isNonStanRefused = (r: Pick<ScanResult, "blocked">) => r.blocked === "non_stan";
 
 export type CheckinRow = {
   ticket_id: string;
