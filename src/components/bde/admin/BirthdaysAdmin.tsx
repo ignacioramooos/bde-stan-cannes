@@ -207,6 +207,7 @@ export function BirthdaysAdmin() {
             {withBirthdateCount} / {rows.length} dates de naissance renseignées · {todaysBirthdays.length}{" "}
             anniversaire(s) aujourd&apos;hui
           </p>
+          <p className="text-sm text-muted-foreground">Envoi automatique chaque jour à 12h00.</p>
         </div>
         <Button variant="outline" size="sm" onClick={handleSync} disabled={syncing}>
           <RefreshCw className={`mr-2 size-4 ${syncing ? "animate-spin" : ""}`} />

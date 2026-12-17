@@ -35,6 +35,7 @@ import { Route as ApiQrRouteImport } from './routes/api/qr'
 import { Route as BilletTokenRouteImport } from './routes/billet.$token'
 import { Route as FormulairesIndexRouteImport } from './routes/formulaires.index'
 import { Route as FormulairesSlugRouteImport } from './routes/formulaires.$slug'
+import { Route as ApiPublicBirthdayCronRouteImport } from './routes/api/public/birthday-cron'
 import { Route as ApiWalletGoogleTokenRouteImport } from './routes/api/wallet/google.$token'
 
 const IndexRoute = IndexRouteImport.update({
@@ -167,6 +168,11 @@ const FormulairesSlugRoute = FormulairesSlugRouteImport.update({
   path: '/formulaires/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicBirthdayCronRoute = ApiPublicBirthdayCronRouteImport.update({
+  id: '/api/public/birthday-cron',
+  path: '/api/public/birthday-cron',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWalletGoogleTokenRoute = ApiWalletGoogleTokenRouteImport.update({
   id: '/api/wallet/google/$token',
   path: '/api/wallet/google/$token',
@@ -200,6 +206,7 @@ export interface FileRoutesByFullPath {
   '/billet/$token': typeof BilletTokenRoute
   '/formulaires/$slug': typeof FormulairesSlugRoute
   '/formulaires/': typeof FormulairesIndexRoute
+  '/api/public/birthday-cron': typeof ApiPublicBirthdayCronRoute
   '/api/wallet/google/$token': typeof ApiWalletGoogleTokenRoute
 }
 export interface FileRoutesByTo {
@@ -229,6 +236,7 @@ export interface FileRoutesByTo {
   '/billet/$token': typeof BilletTokenRoute
   '/formulaires/$slug': typeof FormulairesSlugRoute
   '/formulaires': typeof FormulairesIndexRoute
+  '/api/public/birthday-cron': typeof ApiPublicBirthdayCronRoute
   '/api/wallet/google/$token': typeof ApiWalletGoogleTokenRoute
 }
 export interface FileRoutesById {
@@ -259,6 +267,7 @@ export interface FileRoutesById {
   '/billet/$token': typeof BilletTokenRoute
   '/formulaires/$slug': typeof FormulairesSlugRoute
   '/formulaires/': typeof FormulairesIndexRoute
+  '/api/public/birthday-cron': typeof ApiPublicBirthdayCronRoute
   '/api/wallet/google/$token': typeof ApiWalletGoogleTokenRoute
 }
 export interface FileRouteTypes {
@@ -290,6 +299,7 @@ export interface FileRouteTypes {
     | '/billet/$token'
     | '/formulaires/$slug'
     | '/formulaires/'
+    | '/api/public/birthday-cron'
     | '/api/wallet/google/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -319,6 +329,7 @@ export interface FileRouteTypes {
     | '/billet/$token'
     | '/formulaires/$slug'
     | '/formulaires'
+    | '/api/public/birthday-cron'
     | '/api/wallet/google/$token'
   id:
     | '__root__'
@@ -348,6 +359,7 @@ export interface FileRouteTypes {
     | '/billet/$token'
     | '/formulaires/$slug'
     | '/formulaires/'
+    | '/api/public/birthday-cron'
     | '/api/wallet/google/$token'
   fileRoutesById: FileRoutesById
 }
@@ -378,6 +390,7 @@ export interface RootRouteChildren {
   BilletTokenRoute: typeof BilletTokenRoute
   FormulairesSlugRoute: typeof FormulairesSlugRoute
   FormulairesIndexRoute: typeof FormulairesIndexRoute
+  ApiPublicBirthdayCronRoute: typeof ApiPublicBirthdayCronRoute
   ApiWalletGoogleTokenRoute: typeof ApiWalletGoogleTokenRoute
 }
 
@@ -565,6 +578,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FormulairesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/birthday-cron': {
+      id: '/api/public/birthday-cron'
+      path: '/api/public/birthday-cron'
+      fullPath: '/api/public/birthday-cron'
+      preLoaderRoute: typeof ApiPublicBirthdayCronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/wallet/google/$token': {
       id: '/api/wallet/google/$token'
       path: '/api/wallet/google/$token'
@@ -602,6 +622,7 @@ const rootRouteChildren: RootRouteChildren = {
   BilletTokenRoute: BilletTokenRoute,
   FormulairesSlugRoute: FormulairesSlugRoute,
   FormulairesIndexRoute: FormulairesIndexRoute,
+  ApiPublicBirthdayCronRoute: ApiPublicBirthdayCronRoute,
   ApiWalletGoogleTokenRoute: ApiWalletGoogleTokenRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,17 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import {
-  buildBirthdayEmailHtml,
-  buildBirthdayEmailSubject,
-  buildBirthdayEmailText,
-  cannesTodayParts,
-  isBirthdayToday,
-} from "@/lib/birthday-email-template";
-import { DEFAULT_PUBLIC_ORIGIN, resolvePublicOrigin } from "@/lib/ticket-email-template";
-
-const SENDER_EMAIL = "bde@bdestancannes.com";
-const SENDER_NAME = "BDE Stanislas Cannes";
+import { cannesTodayParts, isBirthdayToday } from "@/lib/birthday-email-template";
 
 const supabaseUrl = () =>
   (process.env["VITE_SUPABASE_URL"] as string | undefined) ??
@@ -19,7 +9,6 @@ const supabaseUrl = () =>
 const anonKey = () =>
   (process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined) ??
   "sb_publishable_1QWe1HbCD4M3fiWnpEqQLw_t8B5nERq";
-const brevoKey = () => process.env["BREVO_API_KEY"]?.trim() || "";
 
 function userClient(accessToken: string) {
   return createClient(supabaseUrl(), anonKey(), {
@@ -50,49 +39,6 @@ async function requireAdmin(accessToken: string) {
   } as never);
   if (isAdmin !== true) return { ok: false as const, error: "Réservé aux admins" };
   return { ok: true as const, db };
-}
-
-async function dispatchBirthdayEmail(
-  row: BirthdayRosterRow,
-  opts: { customMessage?: string | undefined; origin?: string | undefined },
-): Promise<{ sent: boolean; reason?: string }> {
-  const apiKey = brevoKey();
-  if (!apiKey) return { sent: false, reason: "BREVO_API_KEY non configurée" };
-  const recipientEmail = row.email?.trim() ?? "";
-  if (!recipientEmail) return { sent: false, reason: "Aucun e-mail renseigné" };
-
-  const publicOrigin = resolvePublicOrigin(opts.origin ?? DEFAULT_PUBLIC_ORIGIN);
-  const payload = {
-    first_name: row.first_name,
-    last_name: row.last_name,
-    class_track: row.class_track,
-    custom_message: opts.customMessage,
-  };
-  const fullName = [row.first_name, row.last_name].filter(Boolean).join(" ").trim() || undefined;
-
-  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST",
-    headers: {
-      "api-key": apiKey,
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({
-      sender: { email: SENDER_EMAIL, name: SENDER_NAME },
-      to: [{ email: recipientEmail, ...(fullName ? { name: fullName } : {}) }],
-      replyTo: { email: SENDER_EMAIL, name: SENDER_NAME },
-      subject: buildBirthdayEmailSubject(payload),
-      htmlContent: buildBirthdayEmailHtml(payload, publicOrigin),
-      textContent: buildBirthdayEmailText(payload, publicOrigin),
-    }),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    console.error(`Brevo birthday email failed [${res.status}]: ${errText}`);
-    return { sent: false, reason: `Brevo ${res.status}` };
-  }
-  return { sent: true };
 }
 
 export const listBirthdaysAdmin = createServerFn({ method: "POST" })
@@ -126,6 +72,7 @@ export const sendBirthdayEmail = createServerFn({ method: "POST" })
     const row = ((rows ?? []) as BirthdayRosterRow[]).find((r) => r.id === data.rosterId);
     if (!row) return { ok: false as const, error: "Élève introuvable" };
 
+    const { dispatchBirthdayEmail } = await import("./birthday-email.server");
     const result = await dispatchBirthdayEmail(row, {
       customMessage: data.customMessage,
       origin: data.origin,
@@ -165,6 +112,7 @@ export const sendTodaysBirthdayEmails = createServerFn({ method: "POST" })
         r.birthday_email_sent_year !== year,
     );
 
+    const { dispatchBirthdayEmail } = await import("./birthday-email.server");
     let sent = 0;
     const errors: string[] = [];
     for (const row of targets) {

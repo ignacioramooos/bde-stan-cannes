@@ -25,6 +25,16 @@ export function cannesTodayParts(refDate: Date = new Date()): {
   return { year: get("year"), month: get("month"), day: get("day") };
 }
 
+/** True during the 12h hour (noon) in Cannes, when the automatic birthday send runs. */
+export function isCannesNoon(refDate: Date = new Date()): boolean {
+  const hour = new Intl.DateTimeFormat("en-GB", {
+    timeZone: CANNES_TZ,
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).format(refDate);
+  return Number(hour) === 12;
+}
+
 /** True when an ISO YYYY-MM-DD birthdate matches today's month & day in Cannes/Paris timezone. */
 export function isBirthdayToday(
   birthdate: string | null | undefined,
